@@ -38,7 +38,8 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
   styles: [`
     :host { display: block; }
 
-    .page { display: flex; flex-direction: column; gap: 0.85rem; }
+    /* Ocupa todo el alto del área de contenido (100dvh menos su padding de 2rem arriba y abajo). */
+    .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem); }
 
     .head {
       display: flex;
@@ -101,8 +102,8 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     }
 
     .fc-container {
-      height: calc(100dvh - 17rem);
-      min-height: 30rem;
+      flex: 1;
+      min-height: 24rem;
       padding: 0.5rem;
       border: 1px solid var(--p-content-border-color);
       border-radius: var(--p-border-radius, 8px);
@@ -110,8 +111,9 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     }
 
     @media (max-width: 767px) {
+      .page { height: auto; }
       .scope { margin-left: 0; }
-      .fc-container { height: auto; min-height: 0; padding: 0; border: 0; background: none; }
+      .fc-container { flex: none; height: auto; min-height: 0; padding: 0; border: 0; background: none; }
     }
 
     .event-panel {
@@ -263,6 +265,11 @@ export class CalendarViewComponent implements OnDestroy {
 
   protected fc: FullCalendar | null = null;
   private readonly fcReady = signal(false);
+  /**
+   * FullCalendar solo se re-mide al redimensionar la ventana. La página entra con una animación
+   * (position: absolute) y la barra cambia de alto, así que se re-mide cuando cambia el contenedor.
+   */
+  private resizeObserver: ResizeObserver | null = null;
   protected readonly currentView = signal<ViewType | ''>('');
   protected readonly rangeTitle = signal('');
   protected readonly selectedEvent = signal<CalendarEventDto | null>(null);
@@ -305,9 +312,7 @@ export class CalendarViewComponent implements OnDestroy {
         if (el && !this.fc) {
           this.initCalendar(el.nativeElement);
         } else if (!el && this.fc) {
-          this.fc.destroy();
-          this.fc = null;
-          this.fcReady.set(false);
+          this.teardown();
         }
       });
     });
@@ -333,7 +338,8 @@ export class CalendarViewComponent implements OnDestroy {
       firstDay: 1,
       nowIndicator: true,
       dayMaxEvents: true,
-      scrollTime: '08:00:00',
+      // Abre la rejilla en la hora actual (2 h antes), no a primera hora.
+      scrollTime: `${String(Math.max(0, new Date().getHours() - 2)).padStart(2, '0')}:00:00`,
       slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       allDayText: 'Todo el día',
@@ -351,6 +357,23 @@ export class CalendarViewComponent implements OnDestroy {
 
     this.fc.render();
     this.fcReady.set(true);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      let frame = 0;
+      this.resizeObserver = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => this.fc?.updateSize());
+      });
+      this.resizeObserver.observe(el);
+    }
+  }
+
+  private teardown(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.fc?.destroy();
+    this.fc = null;
+    this.fcReady.set(false);
   }
 
   protected changeView(view: ViewType): void {
@@ -385,8 +408,7 @@ export class CalendarViewComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.fc?.destroy();
-    this.fc = null;
+    this.teardown();
   }
 }
 
