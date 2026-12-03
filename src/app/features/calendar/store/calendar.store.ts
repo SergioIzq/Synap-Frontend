@@ -1,8 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { CalendarService } from '../services/calendar.service';
 import { CalendarDto, CalendarEventDto, CalendarScope } from '../services/calendar.models';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
+
+/** La sincronización se encola en el servidor: se recarga unas veces hasta ver el resultado. */
+const SYNC_POLL_MS = 3000;
+const SYNC_POLL_ATTEMPTS = 6;
 
 const SCOPE_KEY = 'calendar_scope';
 const HIDDEN_KEY = 'calendar_hidden';
@@ -64,6 +69,11 @@ export class CalendarStore {
   readonly scope = this._scope.asReadonly();
   readonly hiddenCalendars = this._hiddenCalendars.asReadonly();
 
+  private readonly _syncWait = signal(0);
+  private waitTimer: ReturnType<typeof setInterval> | null = null;
+  /** Segundos que faltan para poder volver a pedir una sincronización (429 del servidor). */
+  readonly syncWait = this._syncWait.asReadonly();
+
   readonly hasCalendar = computed(() => this._calendars().length > 0);
 
   readonly visibleEvents = computed(() => {
@@ -110,18 +120,54 @@ export class CalendarStore {
   }
 
   async requestSync(): Promise<void> {
+    if (this._syncing() || this._syncWait() > 0) return;
     this._syncing.set(true);
     this._syncError.set(null);
+    const before = this.latestSync();
     try {
       await firstValueFrom(this.service.requestSync());
-      const range = this._range();
-      if (range) await this.loadEvents(range.from, range.to);
-      await this.loadCalendars();
+      await this.refresh();
+      void this.pollUntilSynced(before);
     } catch (err) {
-      this._syncError.set(apiErrorMessage(err, 'No se pudo sincronizar.'));
+      if (err instanceof HttpErrorResponse && err.status === 429) {
+        const retry = Number(err.headers?.get('Retry-After')) || 60;
+        this.startWait(retry);
+      } else {
+        this._syncError.set(apiErrorMessage(err, 'No se pudo sincronizar.'));
+      }
     } finally {
       this._syncing.set(false);
     }
+  }
+
+  private async refresh(): Promise<void> {
+    await this.loadCalendars();
+    const range = this._range();
+    if (range) await this.loadEvents(range.from, range.to);
+  }
+
+  private latestSync(): number {
+    return Math.max(0, ...this._calendars().map((c) => (c.lastSyncedAt ? Date.parse(c.lastSyncedAt) : 0)));
+  }
+
+  private async pollUntilSynced(before: number): Promise<void> {
+    for (let i = 0; i < SYNC_POLL_ATTEMPTS && this.latestSync() <= before; i++) {
+      await new Promise((r) => setTimeout(r, SYNC_POLL_MS));
+      await this.refresh();
+    }
+  }
+
+  private startWait(seconds: number): void {
+    if (this.waitTimer) clearInterval(this.waitTimer);
+    this._syncWait.set(seconds);
+    this.waitTimer = setInterval(() => {
+      const next = this._syncWait() - 1;
+      this._syncWait.set(Math.max(0, next));
+      if (next <= 0 && this.waitTimer) {
+        clearInterval(this.waitTimer);
+        this.waitTimer = null;
+      }
+    }, 1000);
   }
 
   setScope(scope: CalendarScope): void {
