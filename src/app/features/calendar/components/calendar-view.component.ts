@@ -1,308 +1,378 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnDestroy,
-  ViewChild,
+  computed,
   effect,
   inject,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Calendar as FullCalendar, EventClickArg } from '@fullcalendar/core';
+import esLocale from '@fullcalendar/core/locales/es';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import luxon3Plugin from '@fullcalendar/luxon3';
+import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
+import { SelectButtonModule } from 'primeng/selectbutton';
+import { SkeletonModule } from 'primeng/skeleton';
 import { CalendarStore } from '../store/calendar.store';
-import { CalendarDto, CalendarEventDto, CalendarScope } from '../services/calendar.models';
-import { browserTimezone } from '../../../core/utils/dates';
+import { CalendarEventDto, CalendarScope } from '../services/calendar.models';
+import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
 
 const MOBILE_BREAKPOINT = 768;
+
+type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
 
 @Component({
   selector: 'app-calendar-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule, SkeletonModule],
   styles: [`
-    :host { display: block; height: 100%; }
+    :host { display: block; }
 
-    .no-calendar {
+    .page { display: flex; flex-direction: column; gap: 0.85rem; }
+
+    .head {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      padding: 3rem 1rem;
-      text-align: center;
-      color: var(--p-text-secondary-color, #666);
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
 
-      i { font-size: 3rem; opacity: .5; }
-      a { color: var(--p-primary-color, #2563eb); text-decoration: none; font-weight: 600; }
+      h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; color: var(--p-text-color); }
+      .range { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); text-transform: capitalize; }
+    }
+
+    .sync {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.8rem;
+      color: var(--p-text-muted-color);
     }
 
     .toolbar {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.75rem;
+      gap: 0.6rem;
     }
 
-    .toolbar-group {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
+    .nav { display: flex; align-items: center; gap: 0.25rem; }
 
-    .btn {
-      padding: 0.35rem 0.75rem;
-      border: 1px solid var(--p-border-color, #ccc);
-      border-radius: 6px;
-      background: none;
-      cursor: pointer;
-      font-size: 0.85rem;
-      transition: background .15s;
-      &:hover { background: var(--p-surface-hover, #f5f5f5); }
-      &.active { background: var(--p-primary-color, #2563eb); color: #fff; border-color: transparent; }
-    }
+    .scope { margin-left: auto; }
 
-    .scope-btn { font-size: 0.8rem; }
-
-    .sync-row {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.8rem;
-      color: var(--p-text-secondary-color, #666);
-      margin-bottom: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .sync-err { color: var(--p-danger-color, #dc2626); }
-
-    .cal-toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.75rem;
-    }
+    .cal-toggles { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
     .cal-toggle {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
+      gap: 0.4rem;
+      padding: 0.25rem 0.7rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: 999px;
+      background: var(--p-content-background);
+      color: var(--p-text-color);
+      font: inherit;
+      font-size: 0.8rem;
       cursor: pointer;
-      user-select: none;
-      font-size: 0.82rem;
-      opacity: 1;
-      &.hidden { opacity: .45; }
+      transition: opacity 0.15s, background 0.15s;
+
+      &:hover { background: var(--p-content-hover-background); }
+      &.hidden { opacity: 0.45; .cal-dot { background: transparent !important; } }
     }
 
     .cal-dot {
+      display: inline-block;
       width: 10px;
       height: 10px;
       border-radius: 50%;
       flex-shrink: 0;
+      border: 2px solid currentColor;
+      border-color: inherit;
     }
 
     .fc-container {
-      height: calc(100vh - 220px);
-      min-height: 400px;
+      height: calc(100dvh - 17rem);
+      min-height: 30rem;
+      padding: 0.5rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-border-radius, 8px);
+      background: var(--p-content-background);
     }
 
     @media (max-width: 767px) {
-      .fc-container { height: calc(100dvh - 240px); }
+      .scope { margin-left: 0; }
+      .fc-container { height: auto; min-height: 0; padding: 0; border: 0; background: none; }
     }
 
     .event-panel {
       position: fixed;
       inset: auto 0 0 0;
       z-index: 200;
-      background: var(--p-surface-overlay, #fff);
-      border-top: 1px solid var(--p-border-color, #ccc);
+      background: var(--p-content-background);
+      color: var(--p-text-color);
+      border-top: 1px solid var(--p-content-border-color);
       border-radius: 12px 12px 0 0;
-      padding: 1.25rem 1rem 2rem;
+      padding: 1.25rem 1rem calc(2rem + env(safe-area-inset-bottom));
       max-height: 60dvh;
       overflow-y: auto;
-      box-shadow: 0 -4px 24px rgba(0,0,0,.12);
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.25);
 
-      h4 { margin: 0 0 0.5rem; font-size: 1.05rem; }
-      .event-meta { font-size: 0.85rem; color: var(--p-text-secondary-color, #666); margin-bottom: 0.25rem; }
-      .event-desc { font-size: 0.9rem; margin-top: 0.75rem; white-space: pre-wrap; }
-      .close-btn { float: right; background: none; border: none; cursor: pointer; font-size: 1.1rem; }
+      .panel-head { display: flex; align-items: flex-start; gap: 0.5rem; }
+      h4 { flex: 1; margin: 0.25rem 0 0.5rem; font-size: 1.05rem; }
+      .meta { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--p-text-muted-color); }
+      .desc { font-size: 0.9rem; margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
       @media (min-width: 768px) {
-        inset: auto 1rem 1rem auto;
-        width: 340px;
+        inset: auto 1.5rem 1.5rem auto;
+        width: 360px;
+        border: 1px solid var(--p-content-border-color);
         border-radius: 10px;
-        border: 1px solid var(--p-border-color, #ccc);
         max-height: 50vh;
+        padding-bottom: 1.25rem;
       }
     }
   `],
   template: `
-    @if (!store.hasCalendar() && !store.loading()) {
-      <div class="no-calendar">
-        <i class="pi pi-calendar"></i>
-        <p>No tienes ningún calendario conectado.</p>
-        <a routerLink="/app/settings">Conectar en Configuración →</a>
-      </div>
-    }
-
-    @if (store.hasCalendar()) {
-      <div class="toolbar">
-        <div class="toolbar-group">
-          <button class="btn" (click)="fc?.prev()">‹</button>
-          <button class="btn" (click)="fc?.today()">Hoy</button>
-          <button class="btn" (click)="fc?.next()">›</button>
+    <div class="page">
+      @if (!store.hasCalendar()) {
+        @if (store.loading()) {
+          <p-skeleton height="30rem" />
+        } @else {
+          <div class="empty-block no-calendar">
+            <i class="pi pi-calendar"></i>
+            <h3>No tienes ningún calendario conectado</h3>
+            <p>Conecta tu calendario CalDAV y Synap te enseñará aquí tus eventos.</p>
+            <p-button label="Conectar en Configuración" icon="pi pi-cog" size="small" routerLink="/app/settings" />
+          </div>
+        }
+      } @else {
+        <div class="head">
+          <div>
+            <h2>Calendario</h2>
+            <p class="range">{{ rangeTitle() }}</p>
+          </div>
+          <div class="sync">
+            @if (lastSyncedAt(); as t) {
+              <span>Sincronizado el {{ t }}</span>
+            }
+            <p-button
+              [label]="syncLabel()"
+              icon="pi pi-refresh"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="store.syncing()"
+              [disabled]="store.syncWait() > 0"
+              (onClick)="sync()"
+            />
+          </div>
         </div>
 
-        <div class="toolbar-group">
-          <button class="btn" [class.active]="currentView() === 'timeGridDay'" (click)="changeView('timeGridDay')">Día</button>
-          <button class="btn" [class.active]="currentView() === 'timeGridWeek'" (click)="changeView('timeGridWeek')">Semana</button>
-          <button class="btn" [class.active]="currentView() === 'dayGridMonth'" (click)="changeView('dayGridMonth')">Mes</button>
-          <button class="btn" [class.active]="currentView() === 'listWeek'" (click)="changeView('listWeek')">Agenda</button>
+        @if (store.syncError(); as err) {
+          <p-message severity="error" size="small">{{ err }}</p-message>
+        }
+
+        <div class="toolbar">
+          <div class="nav">
+            <p-button icon="pi pi-chevron-left" size="small" severity="secondary" [text]="true" ariaLabel="Anterior" (onClick)="fc?.prev()" />
+            <p-button label="Hoy" size="small" severity="secondary" [outlined]="true" (onClick)="fc?.today()" />
+            <p-button icon="pi pi-chevron-right" size="small" severity="secondary" [text]="true" ariaLabel="Siguiente" (onClick)="fc?.next()" />
+          </div>
+
+          <p-selectbutton
+            [options]="viewOptions"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="currentView()"
+            (ngModelChange)="changeView($event)"
+            aria-label="Vista"
+          />
+
+          <p-selectbutton
+            class="scope"
+            [options]="scopeOptions"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="store.scope()"
+            (ngModelChange)="setScope($event)"
+            aria-label="Ámbito"
+          />
         </div>
 
-        <div class="toolbar-group" style="margin-left: auto">
-          <button class="btn scope-btn" [class.active]="store.scope() === 'personal'" (click)="store.setScope('personal')">Personal</button>
-          <button class="btn scope-btn" [class.active]="store.scope() === 'work'" (click)="store.setScope('work')">Trabajo</button>
-          <button class="btn scope-btn" [class.active]="store.scope() === 'all'" (click)="store.setScope('all')">Ambos</button>
+        <div class="cal-toggles">
+          @for (cal of enabledCalendars(); track cal.id) {
+            <button
+              type="button"
+              class="cal-toggle"
+              [class.hidden]="store.hiddenCalendars().has(cal.id)"
+              [attr.aria-pressed]="!store.hiddenCalendars().has(cal.id)"
+              (click)="store.toggleCalendarVisibility(cal.id)"
+            >
+              <span class="cal-dot" [style.background]="cal.color" [style.border-color]="cal.color"></span>
+              {{ cal.name }}
+            </button>
+          }
         </div>
-      </div>
 
-      <div class="cal-toggles">
-        @for (cal of store.calendars(); track cal.id) {
-          <span class="cal-toggle" [class.hidden]="store.hiddenCalendars().has(cal.id)" (click)="store.toggleCalendarVisibility(cal.id)">
-            <span class="cal-dot" [style.background]="cal.color"></span>
-            {{ cal.name }}
-          </span>
-        }
-      </div>
+        <div #calEl class="fc-container"></div>
+      }
 
-      <div class="sync-row">
-        @if (lastSyncedAt()) {
-          <span>Última sincronización: {{ lastSyncedAt() }}</span>
-        }
-        @if (store.syncError()) {
-          <span class="sync-err">{{ store.syncError() }}</span>
-        }
-        <button class="btn" [disabled]="store.syncing()" (click)="sync()">
-          {{ store.syncing() ? 'Sincronizando…' : 'Sincronizar ahora' }}
-        </button>
-      </div>
-
-      <div #calEl class="fc-container"></div>
-    }
-
-    @if (selectedEvent()) {
-      <div class="event-panel">
-        <button class="close-btn" (click)="selectedEvent.set(null)" aria-label="Cerrar">✕</button>
-        <h4>{{ selectedEvent()!.title }}</h4>
-        <p class="event-meta">{{ formatEventDate(selectedEvent()!) }}</p>
-        @if (selectedEvent()!.recurring) {
-          <p class="event-meta"><i class="pi pi-refresh"></i> Evento recurrente</p>
-        }
-        @if (selectedEvent()!.location) {
-          <p class="event-meta"><i class="pi pi-map-marker"></i> {{ selectedEvent()!.location }}</p>
-        }
-        @if (selectedEvent()!.description) {
-          <p class="event-desc">{{ selectedEvent()!.description }}</p>
-        }
-        <p class="event-meta" style="margin-top:.5rem">
-          <span class="cal-dot" [style.background]="calendarColor(selectedEvent()!.calendarId)" style="display:inline-block"></span>
-          {{ calendarName(selectedEvent()!.calendarId) }} · {{ selectedEvent()!.scope === 'work' ? 'Trabajo' : 'Personal' }}
-        </p>
-      </div>
-    }
+      @if (selectedEvent(); as ev) {
+        <div class="event-panel" role="dialog" aria-label="Detalle del evento">
+          <div class="panel-head">
+            <h4>{{ ev.title }}</h4>
+            <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="selectedEvent.set(null)" />
+          </div>
+          <p class="meta"><i class="pi pi-clock"></i> {{ formatEventDate(ev) }}</p>
+          @if (ev.recurring) {
+            <p class="meta"><i class="pi pi-refresh"></i> Evento recurrente</p>
+          }
+          @if (ev.location) {
+            <p class="meta"><i class="pi pi-map-marker"></i> {{ ev.location }}</p>
+          }
+          <p class="meta">
+            <span class="cal-dot" [style.background]="calendarColor(ev.calendarId)" [style.border-color]="calendarColor(ev.calendarId)"></span>
+            {{ calendarName(ev.calendarId) }} · {{ ev.scope === 'work' ? 'Trabajo' : 'Personal' }}
+          </p>
+          @if (ev.description) {
+            <p class="desc">{{ ev.description }}</p>
+          }
+        </div>
+      }
+    </div>
   `,
 })
-export class CalendarViewComponent implements AfterViewInit, OnDestroy {
-  @ViewChild('calEl') private calEl!: ElementRef<HTMLDivElement>;
+export class CalendarViewComponent implements OnDestroy {
+  private readonly calEl = viewChild<ElementRef<HTMLDivElement>>('calEl');
 
   protected readonly store = inject(CalendarStore);
 
   protected fc: FullCalendar | null = null;
-  protected readonly currentView = signal<string>('');
+  private readonly fcReady = signal(false);
+  protected readonly currentView = signal<ViewType | ''>('');
+  protected readonly rangeTitle = signal('');
   protected readonly selectedEvent = signal<CalendarEventDto | null>(null);
 
+  protected readonly viewOptions: { label: string; value: ViewType }[] = [
+    { label: 'Día', value: 'timeGridDay' },
+    { label: 'Semana', value: 'timeGridWeek' },
+    { label: 'Mes', value: 'dayGridMonth' },
+    { label: 'Agenda', value: 'listWeek' },
+  ];
+
+  protected readonly scopeOptions: { label: string; value: CalendarScope }[] = [
+    { label: 'Todo', value: 'all' },
+    { label: 'Personal', value: 'personal' },
+    { label: 'Trabajo', value: 'work' },
+  ];
+
+  protected readonly enabledCalendars = computed(() => this.store.calendars().filter((c) => c.enabled !== false));
+
+  protected readonly lastSyncedAt = computed(() => {
+    const dates = this.store.calendars()
+      .map((c) => c.lastSyncedAt)
+      .filter((d): d is string => !!d);
+    if (!dates.length) return null;
+    const latest = dates.reduce((a, b) => (Date.parse(normalize(a)) >= Date.parse(normalize(b)) ? a : b));
+    return formatDateTime(latest);
+  });
+
+  protected readonly syncLabel = computed(() => {
+    const wait = this.store.syncWait();
+    if (wait > 0) return `Espera ${wait} s`;
+    return this.store.syncing() ? 'Sincronizando…' : 'Sincronizar ahora';
+  });
+
   constructor() {
+    // El contenedor solo existe cuando ya hay calendarios: se crea FullCalendar en cuanto aparece.
+    effect(() => {
+      const el = this.calEl();
+      untracked(() => {
+        if (el && !this.fc) {
+          this.initCalendar(el.nativeElement);
+        } else if (!el && this.fc) {
+          this.fc.destroy();
+          this.fc = null;
+          this.fcReady.set(false);
+        }
+      });
+    });
+
     effect(() => {
       const events = this.store.visibleEvents();
-      this.fc?.removeAllEventSources();
-      this.fc?.addEventSource(events.map(toFcEvent));
+      if (!this.fcReady() || !this.fc) return;
+      this.fc.removeAllEventSources();
+      this.fc.addEventSource(events.map(toFcEvent));
     });
   }
 
-  ngAfterViewInit(): void {
-    if (!this.store.hasCalendar()) return;
-    this.initCalendar();
-    void this.loadRange();
-  }
-
-  protected initCalendar(): void {
+  protected initCalendar(el: HTMLElement): void {
     const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-    const tz = browserTimezone() ?? 'UTC';
 
-    this.fc = new FullCalendar(this.calEl.nativeElement, {
+    this.fc = new FullCalendar(el, {
       plugins: [dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin],
+      locale: esLocale,
       initialView: isMobile ? 'listWeek' : 'timeGridWeek',
-      timeZone: tz,
-      locale: 'es',
+      timeZone: browserTimezone() ?? 'local',
       headerToolbar: false,
-      height: '100%',
+      height: isMobile ? 'auto' : '100%',
       firstDay: 1,
+      nowIndicator: true,
+      dayMaxEvents: true,
+      scrollTime: '08:00:00',
+      slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+      eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       allDayText: 'Todo el día',
-      noEventsText: 'Sin eventos',
+      noEventsText: 'Sin eventos en estas fechas',
       eventClick: (arg: EventClickArg) => {
-        const id = arg.event.id;
-        const ev = this.store.events().find((e) => e.id === id) ?? null;
+        const ev = this.store.events().find((e) => e.id === arg.event.id) ?? null;
         this.selectedEvent.set(ev);
       },
       datesSet: (info) => {
-        this.currentView.set(info.view.type);
+        this.currentView.set(info.view.type as ViewType);
+        this.rangeTitle.set(info.view.title);
         void this.store.loadEvents(info.start, info.end);
       },
     });
 
     this.fc.render();
-    this.currentView.set(this.fc.view.type);
+    this.fcReady.set(true);
   }
 
-  private async loadRange(): Promise<void> {
-    await this.store.loadCalendars();
-    // FullCalendar fires datesSet after render; initial events loaded there
-  }
-
-  changeView(view: string): void {
+  protected changeView(view: ViewType): void {
     this.fc?.changeView(view);
   }
 
-  async sync(): Promise<void> {
-    await this.store.requestSync();
-    // Refresh event sources after sync
-    const events = this.store.visibleEvents();
-    this.fc?.removeAllEventSources();
-    this.fc?.addEventSource(events.map(toFcEvent));
+  protected setScope(scope: CalendarScope): void {
+    this.store.setScope(scope);
   }
 
-  protected lastSyncedAt(): string | null {
-    const dates = this.store.calendars()
-      .map((c) => c.lastSyncedAt)
-      .filter((d): d is string => d !== null)
-      .map((d) => new Date(d).getTime());
-    if (!dates.length) return null;
-    const latest = new Date(Math.max(...dates));
-    return latest.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  protected async sync(): Promise<void> {
+    await this.store.requestSync();
   }
 
   protected formatEventDate(e: CalendarEventDto): string {
-    if (e.allDay) return e.date ?? 'Todo el día';
-    const start = new Date(e.start).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
-    const end = new Date(e.end).toLocaleString('es-ES', { timeStyle: 'short' });
+    if (e.allDay) {
+      return e.date
+        ? new Date(`${e.date}T00:00:00`).toLocaleDateString('es-ES', { dateStyle: 'full' }) + ' · todo el día'
+        : 'Todo el día';
+    }
+    const start = new Date(e.start).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+    const end = new Date(e.end).toLocaleTimeString('es-ES', { timeStyle: 'short' });
     return `${start} – ${end}`;
   }
 
@@ -316,15 +386,20 @@ export class CalendarViewComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.fc?.destroy();
+    this.fc = null;
   }
+}
+
+function normalize(value: string): string {
+  return /(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
 }
 
 function toFcEvent(e: CalendarEventDto): object {
   return {
     id: e.id,
     title: e.title,
-    start: e.start,
-    end: e.end,
+    start: e.allDay && e.date ? e.date : e.start,
+    end: e.allDay ? undefined : e.end,
     allDay: e.allDay,
     backgroundColor: e.color,
     borderColor: e.color,
