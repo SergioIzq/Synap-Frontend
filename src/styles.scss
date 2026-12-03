@@ -195,6 +195,16 @@ a {
 
   .fc-scrollgrid { border-radius: var(--p-border-radius, 6px); overflow: hidden; }
 
+  /*
+   * FullCalendar reserva hueco de scroll en la cabecera y en «Todo el día» para alinear columnas;
+   * con barras clásicas de Windows salen flechas sueltas. Barras finas y pista transparente: siguen
+   * midiendo lo mismo (columnas alineadas) pero solo se ve el pulgar donde de verdad hay scroll.
+   */
+  .fc-scroller {
+    scrollbar-width: thin;
+    scrollbar-color: var(--p-content-border-color) transparent;
+  }
+
   .fc-col-header-cell-cushion {
     padding: 0.5rem 0.25rem;
     font-weight: 600;

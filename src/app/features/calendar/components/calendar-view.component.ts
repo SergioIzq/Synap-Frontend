@@ -49,7 +49,9 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       gap: 0.5rem 1rem;
 
       h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; color: var(--p-text-color); }
-      .range { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); text-transform: capitalize; }
+      /* Solo la primera letra: «3 de diciembre de 2026», no «3 De Diciembre De 2026». */
+      .range { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); }
+      .range::first-letter { text-transform: uppercase; }
     }
 
     .sync {
