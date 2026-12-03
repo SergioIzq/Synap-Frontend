@@ -25,6 +25,7 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
     scope: signal<'all' | 'personal' | 'work'>('all').asReadonly(),
     hiddenCalendars: signal(new Set<string>()).asReadonly(),
     syncing: signal(false).asReadonly(),
+    syncWait: signal(0).asReadonly(),
     loading: signal(false).asReadonly(),
     error: signal<string | null>(null).asReadonly(),
     syncError: signal<string | null>(null).asReadonly(),

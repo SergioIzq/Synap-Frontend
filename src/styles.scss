@@ -170,3 +170,71 @@ a {
 
   img { max-width: 100%; }
 }
+
+/*
+ * FullCalendar (vista Calendario) con los tokens de PrimeNG: así sigue el tema claro/oscuro.
+ * FullCalendar inyecta su CSS con variables --fc-* en :root; aquí se redefinen en .fc.
+ */
+.fc {
+  --fc-border-color: var(--p-content-border-color);
+  --fc-page-bg-color: var(--p-content-background);
+  --fc-neutral-bg-color: var(--p-content-hover-background);
+  --fc-neutral-text-color: var(--p-text-muted-color);
+  --fc-list-event-hover-bg-color: var(--p-content-hover-background);
+  --fc-today-bg-color: color-mix(in srgb, var(--p-primary-color) 9%, transparent);
+  --fc-now-indicator-color: var(--p-primary-color);
+  --fc-highlight-color: color-mix(in srgb, var(--p-primary-color) 15%, transparent);
+  --fc-event-text-color: #fff;
+  --fc-small-font-size: 0.75rem;
+
+  font-family: var(--synap-font-sans);
+  font-size: 0.85rem;
+  color: var(--p-text-color);
+
+  a { color: inherit; text-decoration: none; }
+
+  .fc-scrollgrid { border-radius: var(--p-border-radius, 6px); overflow: hidden; }
+
+  .fc-col-header-cell-cushion {
+    padding: 0.5rem 0.25rem;
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: capitalize;
+    color: var(--p-text-muted-color);
+  }
+
+  .fc-day-today .fc-col-header-cell-cushion,
+  .fc-day-today .fc-daygrid-day-number { color: var(--p-primary-color); }
+
+  .fc-timegrid-slot { height: 2.6em; }
+  .fc-timegrid-slot-label-cushion,
+  .fc-timegrid-axis-cushion { font-size: 0.72rem; color: var(--p-text-muted-color); }
+  .fc-timegrid-slot-minor { border-top-style: none; }
+
+  .fc-daygrid-day-number { padding: 0.35rem 0.5rem; font-size: 0.78rem; }
+
+  .fc-event {
+    border-radius: 5px;
+    padding: 1px 3px;
+    font-size: 0.76rem;
+    cursor: pointer;
+    box-shadow: none;
+  }
+
+  .fc-daygrid-dot-event { color: var(--p-text-color); }
+  .fc-daygrid-dot-event:hover { background: var(--p-content-hover-background); }
+
+  .fc-list { border: 0; }
+  .fc-list-day-cushion {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .fc-list-event td { padding: 0.6rem 0.75rem; }
+  .fc-list-event-time { color: var(--p-text-muted-color); white-space: nowrap; }
+  .fc-list-empty { background: transparent; color: var(--p-text-muted-color); }
+
+  .fc-more-link { font-weight: 600; color: var(--p-primary-color); }
+  .fc-popover { background: var(--p-content-background); border-color: var(--p-content-border-color); border-radius: var(--p-border-radius, 6px); }
+  .fc-popover-header { background: var(--p-content-hover-background); }
+}
