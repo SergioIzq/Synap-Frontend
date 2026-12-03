@@ -22,6 +22,8 @@ import { NotesStore } from '../store/notes.store';
 import { tagSuggestions } from '../../../shared/tag-suggestions';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { NoteStatusControlComponent } from '../components/note-status-control.component';
+import { AreaPickerComponent } from '../../areas/components/area-picker.component';
+import { AreasStore } from '../../areas/store/areas.store';
 
 const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
   text: { icon: 'pi pi-align-left', label: 'Texto' },
@@ -46,6 +48,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
     RelativeTimePipe,
     NoteRemindersComponent,
     NoteStatusControlComponent,
+    AreaPickerComponent,
   ],
   styles: [`
     :host { display: block; max-width: 900px; }
@@ -74,6 +77,20 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       .type { color: var(--p-primary-color); font-weight: 600; }
       i { margin-right: 0.25rem; }
       app-note-status-control i { margin-right: 0; }
+    }
+
+    .area-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin: -0.6rem 0 1rem;
+      font-size: 0.8rem;
+      color: var(--p-text-muted-color);
+      min-width: 0;
+
+      a { color: inherit; overflow-wrap: anywhere; }
+      a:hover { color: var(--p-text-color); }
+      .area-picker { flex: 1; max-width: 360px; }
     }
 
     pre {
@@ -183,6 +200,20 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
             }
           </div>
 
+          <!-- specs/knowledge-vault «Elegir el elemento de una nota». -->
+          <div class="area-row">
+            @if (editingArea()) {
+              <app-area-picker class="area-picker" [options]="areas.options()" [value]="n.areaId ?? null" (valueChange)="setArea(n, $event)" size="small" placeholder="Sin elemento" />
+              <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="editingArea.set(false)" />
+            } @else if (n.areaId) {
+              <i class="pi pi-folder"></i>
+              <a [routerLink]="['/app/ambitos', n.areaId]">{{ areaPath(n) }}</a>
+              <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cambiar elemento" (onClick)="editArea()" />
+            } @else {
+              <p-button label="Asignar a un elemento" icon="pi pi-folder" size="small" severity="secondary" [text]="true" (onClick)="editArea()" />
+            }
+          </div>
+
           @switch (n.type) {
             @case ('codeSnippet') {
               <pre><code [innerHTML]="highlightedContent()"></code></pre>
@@ -260,6 +291,8 @@ export class NoteDetailPage {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly areas = inject(AreasStore);
+  protected readonly editingArea = signal(false);
 
   /** Cancela el sondeo de conexiones activo al cambiar de nota o destruir el componente. */
   private readonly cancelConnections$ = new Subject<void>();
@@ -295,6 +328,8 @@ export class NoteDetailPage {
   protected readonly highlightedContent = computed(() => this.markdownService.highlightCode(this.note()?.content ?? ''));
 
   constructor() {
+    // Para mostrar la ruta completa del elemento de la nota.
+    void this.areas.ensureLoaded();
     this.destroyRef.onDestroy(() => this.cancelConnections$.complete());
 
     this.editForm.controls.newTags.valueChanges.pipe(takeUntilDestroyed()).subscribe((tags) => {
@@ -418,6 +453,26 @@ export class NoteDetailPage {
     } catch {
       this.notifications.warn('No se pudo copiar', 'Selecciona el texto y cópialo manualmente.');
     }
+  }
+
+  protected editArea(): void {
+    void this.areas.ensureLoaded();
+    this.editingArea.set(true);
+  }
+
+  protected async setArea(note: Note, areaId: string | null): Promise<void> {
+    this.editingArea.set(false);
+    if ((note.areaId ?? null) === areaId) return;
+    try {
+      await this.notesStore.setArea(note.id, areaId);
+    } catch {
+      // NotesStore ya avisó con un toast.
+    }
+  }
+
+  /** La ruta completa si el elemento está en el árbol; si no (archivado), su nombre. */
+  protected areaPath(note: Note): string {
+    return this.areas.node(note.areaId)?.path.join(' › ') ?? note.areaName ?? 'Elemento';
   }
 
   protected preview(content: string): string {

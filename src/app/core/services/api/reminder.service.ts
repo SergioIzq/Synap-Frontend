@@ -29,6 +29,13 @@ export class ReminderService {
       .pipe(map((res) => res.value));
   }
 
+  /** Los recordatorios pendientes de una tarea (ambitos-y-tareas). */
+  forTask(taskId: string): Observable<Reminder[]> {
+    return this.http
+      .get<ApiResult<Reminder[]>>(`${this.apiUrl}/task/${taskId}`)
+      .pipe(map((res) => res.value));
+  }
+
   create(input: ReminderInput): Observable<Reminder> {
     return this.http
       .post<ApiResult<Reminder>>(this.apiUrl, { ...input, timezone: browserTimezone() })

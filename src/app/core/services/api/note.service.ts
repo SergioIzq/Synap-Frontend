@@ -22,13 +22,14 @@ export class NoteService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/notes`;
 
-  search({ term, tag, type, status, page = 1, pageSize = NOTES_PAGE_SIZE }: NoteSearchParams): Observable<PagedResult<Note>> {
+  search({ term, tag, type, status, page = 1, pageSize = NOTES_PAGE_SIZE, areaId }: NoteSearchParams): Observable<PagedResult<Note>> {
     const params: Record<string, string | number> = { page, pageSize };
     if (term) params['q'] = term;
     if (tag) params['tag'] = tag;
     if (type) params['type'] = type;
     // Left out when empty, so the API applies its own default rather than being asked for nothing.
     if (status?.length) params['status'] = status.join(',');
+    if (areaId) params['areaId'] = areaId;
 
     return this.http
       .get<ApiResult<PagedResult<Note>>>(`${this.apiUrl}/search`, { params })
@@ -66,6 +67,14 @@ export class NoteService {
    */
   setStatus(id: string, status: NoteStatus | null): Observable<void> {
     return this.http.patch<ApiResult>(`${this.apiUrl}/${id}/status`, { status }).pipe(map(() => undefined));
+  }
+
+  /**
+   * Asigna, cambia o quita (null) el elemento de la nota sin mover su fecha de modificación
+   * (ambitos-y-tareas design.md D5).
+   */
+  setArea(id: string, areaId: string | null): Observable<void> {
+    return this.http.patch<ApiResult>(`${this.apiUrl}/${id}/area`, { areaId }).pipe(map(() => undefined));
   }
 
   addTag(id: string, tagName: string): Observable<void> {

@@ -114,6 +114,9 @@ import { RemindersStore } from '../store/reminders.store';
                     @if (reminder.noteId) {
                       <a [routerLink]="['/app/notes', reminder.noteId]">{{ reminder.noteTitle || 'Ver la nota' }}</a>
                     }
+                    @if (reminder.taskId) {
+                      <a [routerLink]="['/app/tareas', reminder.taskId]"><i class="pi pi-check-square" style="font-size: 0.7rem"></i> {{ reminder.taskTitle || 'Ver la tarea' }}</a>
+                    }
                   </div>
                 </div>
                 <div class="buttons">

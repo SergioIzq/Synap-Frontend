@@ -99,6 +99,8 @@ export class ReminderFormComponent {
   readonly reminder = input<Reminder | null>(null);
   readonly maxTextLength = input(500);
   readonly saving = input(false);
+  /** Texto propuesto para un recordatorio nuevo, p. ej. el título de la tarea (ambitos-y-tareas). */
+  readonly initialText = input('');
 
   readonly saved = output<ReminderInput>();
   readonly cancelled = output<void>();
@@ -134,7 +136,7 @@ export class ReminderFormComponent {
     // Fills the form from the reminder being edited, and blanks it again for a new one.
     effect(() => {
       const reminder = this.reminder();
-      this.text.set(reminder?.text ?? '');
+      this.text.set(reminder?.text ?? this.initialText());
       this.moment.set(reminder ? utcIsoToLocalInput(reminder.dueAt) : defaultMoment());
       this.recurrence.set(reminder?.recurrence ?? null);
     });
@@ -155,7 +157,7 @@ export class ReminderFormComponent {
 
   /** Resets to a blank form after a successful create. */
   reset(): void {
-    this.text.set('');
+    this.text.set(this.initialText());
     this.moment.set(defaultMoment());
     this.recurrence.set(null);
   }

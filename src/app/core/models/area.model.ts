@@ -1,0 +1,192 @@
+/**
+ * Ámbitos y elementos (specs/ambitos). Un ámbito es un elemento sin padre; color e icono salen de
+ * conjuntos cerrados que el servidor valida (ambitos-y-tareas design.md D7).
+ */
+
+/** Un nodo del árbol tal como lo devuelve GET /api/areas/tree: lista plana con contadores del subárbol. */
+export interface AreaNode {
+  id: string;
+  parentId: string | null;
+  name: string;
+  kind: string | null;
+  /** Color propio; null hereda el del ancestro más cercano que lo tenga. */
+  color: string | null;
+  icon: string | null;
+  /** Solo en un ámbito: el nivel N nombra el tipo de los elementos a N pasos. */
+  levelNames: string[] | null;
+  pending: number;
+  done: number;
+  total: number;
+}
+
+/** Un paso de la ruta de ancestros, del ámbito al propio elemento. */
+export interface AreaCrumb {
+  id: string;
+  name: string;
+  color: string | null;
+  icon: string | null;
+}
+
+/** GET /api/areas/{id}. */
+export interface AreaDetail {
+  id: string;
+  parentId: string | null;
+  name: string;
+  kind: string | null;
+  color: string | null;
+  icon: string | null;
+  levelNames: string[] | null;
+  archived: boolean;
+  archivedAt: string | null;
+  path: AreaCrumb[];
+  children: AreaNode[];
+  /** El nombre de nivel que corresponde a un hijo nuevo, si el ámbito lo define. */
+  suggestedChildKind: string | null;
+}
+
+/** GET /api/areas/archived. */
+export interface ArchivedArea {
+  id: string;
+  name: string;
+  kind: string | null;
+  color: string | null;
+  icon: string | null;
+  archivedAt: string;
+  path: AreaCrumb[];
+}
+
+/** Lo que se envía al crear o editar un elemento. `parentId` solo cuenta al crear. */
+export interface AreaInput {
+  parentId?: string | null;
+  name: string;
+  kind?: string | null;
+  color?: string | null;
+  icon?: string | null;
+  levelNames?: string[] | null;
+}
+
+/** Un nodo con sus hijos, ya colocado en el árbol y con el color heredado resuelto. */
+export interface AreaTreeNode extends AreaNode {
+  depth: number;
+  effectiveColor: string | null;
+  /** Nombres desde el ámbito hasta el propio nodo. */
+  path: string[];
+  children: AreaTreeNode[];
+}
+
+/** Una opción de los selectores de elemento: nombre más la ruta para distinguir homónimos. */
+export interface AreaOption {
+  id: string;
+  name: string;
+  pathLabel: string;
+  color: string | null;
+  icon: string | null;
+  depth: number;
+}
+
+export const MAX_LEVELS = 10;
+export const MAX_AREA_NAME = 100;
+export const MAX_AREA_KIND = 40;
+export const MAX_LEVEL_NAME = 40;
+
+/** La paleta cerrada, con el mismo nombre que guarda el servidor (AreaAppearance.Colors). */
+export const AREA_COLORS: Record<string, { label: string; hex: string }> = {
+  slate: { label: 'Gris', hex: '#64748b' },
+  red: { label: 'Rojo', hex: '#ef4444' },
+  orange: { label: 'Naranja', hex: '#f97316' },
+  amber: { label: 'Ámbar', hex: '#f59e0b' },
+  green: { label: 'Verde', hex: '#22c55e' },
+  teal: { label: 'Turquesa', hex: '#14b8a6' },
+  sky: { label: 'Celeste', hex: '#0ea5e9' },
+  blue: { label: 'Azul', hex: '#3b82f6' },
+  indigo: { label: 'Índigo', hex: '#6366f1' },
+  violet: { label: 'Violeta', hex: '#8b5cf6' },
+  pink: { label: 'Rosa', hex: '#ec4899' },
+};
+
+/** Los iconos permitidos: nombres de PrimeIcons sin el prefijo `pi-` (AreaAppearance.Icons). */
+export const AREA_ICONS = [
+  'folder', 'briefcase', 'building', 'book', 'graduation-cap', 'home', 'user', 'users', 'heart', 'star',
+  'flag', 'code', 'desktop', 'mobile', 'globe', 'wallet', 'shopping-cart', 'car', 'calendar', 'bolt',
+  'palette', 'camera', 'music', 'sun',
+] as const;
+
+export const DEFAULT_AREA_ICON = 'folder';
+
+/** El color CSS de un nombre de la paleta; null si no tiene (se pinta con el color neutro). */
+export function areaHex(color: string | null | undefined): string | null {
+  return color ? (AREA_COLORS[color]?.hex ?? null) : null;
+}
+
+/** La clase de PrimeIcons de un icono guardado, con la carpeta por defecto. */
+export function areaIconClass(icon: string | null | undefined): string {
+  return `pi pi-${icon || DEFAULT_AREA_ICON}`;
+}
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+
+/**
+ * Construye el árbol desde la lista plana del servidor, ordenando hermanos por nombre y heredando
+ * el color. Un nodo cuyo padre no llega (archivado) no se muestra: el servidor ya excluye el
+ * subárbol, esto solo cubre una respuesta incoherente.
+ */
+export function buildAreaTree(nodes: readonly AreaNode[]): AreaTreeNode[] {
+  const byParent = new Map<string | null, AreaNode[]>();
+  for (const node of nodes) {
+    const siblings = byParent.get(node.parentId) ?? [];
+    siblings.push(node);
+    byParent.set(node.parentId, siblings);
+  }
+
+  const build = (parentId: string | null, depth: number, inherited: string | null, path: string[]): AreaTreeNode[] =>
+    [...(byParent.get(parentId) ?? [])].sort(byName).map((node) => {
+      const effectiveColor = node.color ?? inherited;
+      const nodePath = [...path, node.name];
+      return {
+        ...node,
+        depth,
+        effectiveColor,
+        path: nodePath,
+        children: build(node.id, depth + 1, effectiveColor, nodePath),
+      };
+    });
+
+  return build(null, 0, null, []);
+}
+
+/** El árbol recorrido en orden, para los selectores. */
+export function flattenAreaTree(tree: readonly AreaTreeNode[]): AreaTreeNode[] {
+  return tree.flatMap((node) => [node, ...flattenAreaTree(node.children)]);
+}
+
+export function toAreaOption(node: AreaTreeNode): AreaOption {
+  return {
+    id: node.id,
+    name: node.name,
+    pathLabel: node.path.join(' › '),
+    color: node.effectiveColor,
+    icon: node.icon,
+    depth: node.depth,
+  };
+}
+
+/** El propio elemento y todos sus descendientes: destinos imposibles al moverlo. */
+export function subtreeIds(nodes: readonly AreaNode[], rootId: string): Set<string> {
+  const ids = new Set<string>([rootId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const node of nodes) {
+      if (node.parentId && ids.has(node.parentId) && !ids.has(node.id)) {
+        ids.add(node.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
+}
+
+/** «Montrel › ACME › Web». */
+export function crumbsLabel(path: readonly AreaCrumb[]): string {
+  return path.map((crumb) => crumb.name).join(' › ');
+}

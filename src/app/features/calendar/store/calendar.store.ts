@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { CalendarService } from '../services/calendar.service';
 import { CalendarDto, CalendarEventDto, CalendarScope } from '../services/calendar.models';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
+import { TaskService } from '../../../core/services/api/task.service';
+import { TaskSummary, dateToIso } from '../../../core/models';
 
 /** La sincronización se encola en el servidor: se recarga unas veces hasta ver el resultado. */
 const SYNC_POLL_MS = 3000;
@@ -11,6 +13,8 @@ const SYNC_POLL_ATTEMPTS = 6;
 
 const SCOPE_KEY = 'calendar_scope';
 const HIDDEN_KEY = 'calendar_hidden';
+const SHOW_TASKS_KEY = 'calendar_show_tasks';
+const MAX_TASK_DAYS = 62;
 
 function readLocalScope(): CalendarScope {
   try {
@@ -32,6 +36,30 @@ function readHiddenCalendars(): Set<string> {
   return new Set<string>();
 }
 
+function readShowTasks(): boolean {
+  try {
+    return localStorage.getItem(SHOW_TASKS_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function saveShowTasks(show: boolean): void {
+  try { localStorage.setItem(SHOW_TASKS_KEY, String(show)); } catch { /* ignore */ }
+}
+
+/**
+ * El intervalo de días [from, to] que se pide de tareas para un rango visible de FullCalendar, cuyo
+ * final es exclusivo. Se recorta a 62 días, el máximo que acepta el servidor (design.md D9).
+ */
+export function taskDayRange(from: Date, to: Date): { from: string; to: string } {
+  const last = new Date(to);
+  last.setDate(last.getDate() - 1);
+  const max = new Date(from);
+  max.setDate(max.getDate() + MAX_TASK_DAYS - 1);
+  return { from: dateToIso(from), to: dateToIso(last < max ? last : max) };
+}
+
 function saveLocalScope(scope: CalendarScope): void {
   try { localStorage.setItem(SCOPE_KEY, scope); } catch { /* ignore */ }
 }
@@ -48,6 +76,7 @@ export interface VisibleRange {
 @Injectable({ providedIn: 'root' })
 export class CalendarStore {
   private readonly service = inject(CalendarService);
+  private readonly taskService = inject(TaskService);
 
   private readonly _calendars = signal<CalendarDto[]>([]);
   private readonly _events = signal<CalendarEventDto[]>([]);
@@ -58,6 +87,9 @@ export class CalendarStore {
   private readonly _syncError = signal<string | null>(null);
   private readonly _scope = signal<CalendarScope>(readLocalScope());
   private readonly _hiddenCalendars = signal<Set<string>>(readHiddenCalendars());
+  /** Tareas con fecha límite del rango visible (specs/tareas «Tareas con fecha límite en la vista Calendario»). */
+  private readonly _tasks = signal<TaskSummary[]>([]);
+  private readonly _showTasks = signal(readShowTasks());
 
   readonly calendars = this._calendars.asReadonly();
   readonly events = this._events.asReadonly();
@@ -68,6 +100,11 @@ export class CalendarStore {
   readonly syncError = this._syncError.asReadonly();
   readonly scope = this._scope.asReadonly();
   readonly hiddenCalendars = this._hiddenCalendars.asReadonly();
+  readonly tasks = this._tasks.asReadonly();
+  readonly showTasks = this._showTasks.asReadonly();
+
+  /** Las tareas no pasan por el selector Personal · Trabajo: solo por «Mostrar tareas» (design.md D9). */
+  readonly visibleTasks = computed(() => (this._showTasks() ? this._tasks() : []));
 
   private readonly _syncWait = signal(0);
   private waitTimer: ReturnType<typeof setInterval> | null = null;
@@ -100,12 +137,31 @@ export class CalendarStore {
 
   async loadEvents(from: Date, to: Date): Promise<void> {
     this._range.set({ from, to });
+    await Promise.all([this.loadCalendarEvents(from, to), this.loadTasks(from, to)]);
+  }
+
+  private async loadCalendarEvents(from: Date, to: Date): Promise<void> {
     try {
       const res = await firstValueFrom(this.service.listEvents(from, to));
       if (res.isSuccess) this._events.set(res.value.events);
     } catch {
       // keep last events on error
     }
+  }
+
+  /** Se piden aunque estén ocultas: así reaparecen al momento al activar el interruptor. */
+  private async loadTasks(from: Date, to: Date): Promise<void> {
+    const range = taskDayRange(from, to);
+    try {
+      this._tasks.set(await firstValueFrom(this.taskService.byDueDate(range.from, range.to)));
+    } catch {
+      // Se conservan las últimas; los eventos se siguen viendo.
+    }
+  }
+
+  setShowTasks(show: boolean): void {
+    this._showTasks.set(show);
+    saveShowTasks(show);
   }
 
   async patchCalendar(id: string, patch: { scope?: 'personal' | 'work'; color?: string; enabled?: boolean }): Promise<void> {
@@ -188,6 +244,7 @@ export class CalendarStore {
   reset(): void {
     this._calendars.set([]);
     this._events.set([]);
+    this._tasks.set([]);
     this._range.set(null);
     this._error.set(null);
     this._syncError.set(null);
