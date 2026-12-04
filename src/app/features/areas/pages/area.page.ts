@@ -47,7 +47,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     TagModule,
   ],
   styles: [`
-    :host { display: block; max-width: 960px; }
+    :host { display: block; }
 
     nav.crumbs {
       display: flex;
