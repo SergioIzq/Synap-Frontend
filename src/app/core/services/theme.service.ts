@@ -6,6 +6,11 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 /** Keep in sync with the inline script in index.html, which applies the theme before boot. */
 export const THEME_STORAGE_KEY = 'synap.theme';
 export const DARK_CLASS = 'app-dark';
+/**
+ * <meta name="theme-color">: el fondo de la cabecera móvil (--synap-mobile-header-bg), para que la
+ * barra de estado del sistema y la cabecera se vean como una sola pieza, como en Kash.
+ */
+export const THEME_COLOR = { light: '#1e1b4b', dark: '#0f0c29' } as const;
 
 /**
  * Light/dark/system preference, remembered per device (mobile-and-ux-polish design.md
@@ -48,7 +53,7 @@ export class ThemeService {
     root.classList.toggle(DARK_CLASS, this.isDark());
     this.document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', this.isDark() ? '#09090b' : '#ffffff');
+      ?.setAttribute('content', this.isDark() ? THEME_COLOR.dark : THEME_COLOR.light);
   }
 
   private readStoredPreference(): ThemePreference {

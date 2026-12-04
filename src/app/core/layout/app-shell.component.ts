@@ -110,7 +110,7 @@ interface NavItem {
         flex-shrink: 0;
         height: calc(var(--synap-mobile-header-h) + env(safe-area-inset-top));
         padding: env(safe-area-inset-top) 1rem 0;
-        background: var(--synap-sidebar-bg);
+        background: var(--synap-mobile-header-bg);
         .brand { gap: 0.5rem; }
         .brand span { font-size: 1rem; }
       }

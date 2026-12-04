@@ -17,7 +17,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Synap" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" />
+    <!-- Fondo de la cabecera móvil (ThemeService.THEME_COLOR): barra de estado y cabecera, una pieza. -->
+    <meta name="theme-color" content="#1e1b4b" />
     <meta name="description" content="Synap, tu segundo cerebro: captura notas, código y enlaces, búscalos y pregunta a tus notas." />
     <!-- Applies the saved/OS theme before Angular boots, so a dark-mode user never sees a light
          flash. Mirrors ThemeService (same storage key and class). -->
@@ -28,7 +29,7 @@
         var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) {
           document.documentElement.classList.add('app-dark');
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#09090b');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f0c29');
         }
       })();
     </script>
