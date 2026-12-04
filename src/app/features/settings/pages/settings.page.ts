@@ -57,15 +57,12 @@ interface ModelOption {
     BriefingSettingsComponent,
   ],
   styles: [`
-    :host { display: block; max-width: 760px; }
-
-    /* specs/web-experience "Settings use the available width": two columns on laptops. */
-    @media (min-width: 1200px) {
-      :host { max-width: 1200px; }
-      .sections { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    }
-
-    .column { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+    /*
+     * specs/web-experience «Configuración usa el ancho disponible» (aprovechar-ancho-escritorio D3):
+     * las columnas dependen del ancho del contenido, no de la ventana, y las tarjetas se reparten en
+     * columnas CSS para que alturas muy distintas no dejen huecos.
+     */
+    :host { display: block; container-type: inline-size; }
 
     h2 { margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
 
@@ -75,11 +72,11 @@ interface ModelOption {
       font-size: 0.925rem;
     }
 
-    .sections {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
+    .sections { columns: 1; column-gap: 1.25rem; }
+    .sections > p-card { display: block; break-inside: avoid; margin-bottom: 1.25rem; }
+
+    @container (min-width: 720px) { .sections { columns: 2; } }
+    @container (min-width: 1200px) { .sections { columns: 3; } }
 
     .section-header {
       display: flex;
@@ -178,7 +175,6 @@ interface ModelOption {
     } @else if (settingsStore.settings(); as settings) {
       <div class="sections">
         <!-- ─── Asistente IA ─────────────────────────────────────────── -->
-        <div class="column">
         <p-card id="ai">
           <div class="section-header">
             <i class="pi pi-sparkles"></i>
@@ -381,9 +377,6 @@ interface ModelOption {
           }
         </p-card>
 
-        </div>
-
-        <div class="column">
         <!-- ─── Apariencia ─────────────────────────────────────────── -->
         <p-card id="appearance">
           <div class="section-header">
@@ -415,7 +408,6 @@ interface ModelOption {
           </div>
           <app-account-settings [email]="settings.email" />
         </p-card>
-        </div>
       </div>
     }
   `,

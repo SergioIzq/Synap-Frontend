@@ -24,7 +24,7 @@ type Tab = 'active' | 'archived';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AreaTreeComponent, ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule],
   styles: [`
-    :host { display: block; max-width: 760px; }
+    :host { display: block; }
 
     .head {
       display: flex;

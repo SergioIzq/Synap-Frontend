@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, map } from 'rxjs';
@@ -13,6 +14,7 @@ import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { Note, NoteType, RelatedNote } from '../../../core/models';
 import { pollUntilReady } from '../../../core/utils/poll';
+import { wideHost } from '../../../core/utils/wide-host';
 import { NoteService } from '../../../core/services/api/note.service';
 import { MarkdownService } from '../../../core/services/markdown.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -48,10 +50,24 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
     RelativeTimePipe,
     NoteRemindersComponent,
     NoteStatusControlComponent,
+    NgTemplateOutlet,
     AreaPickerComponent,
   ],
   styles: [`
-    :host { display: block; max-width: 900px; }
+    :host { display: block; }
+
+    /*
+     * specs/web-experience «Las páginas de escritorio aprovechan el ancho y la altura»
+     * (aprovechar-ancho-escritorio D5): en lectura y con sitio, el contenido a lo ancho y sus datos
+     * (tipo, estado, fechas, elemento y etiquetas) en una columna lateral.
+     */
+    .layout.wide { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem; align-items: start; }
+    .side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .side .sheet { padding: 1rem 1.1rem; }
+    .side .meta { flex-direction: column; align-items: flex-start; margin-bottom: 0.9rem; }
+    .side .area-row { margin: 0 0 0.25rem; flex-wrap: wrap; }
+    .side .tags { margin-top: 0.75rem; }
+    .markdown-body { max-width: 80ch; }
 
     .toolbar { display: flex; align-items: center; gap: 0.25rem; margin-bottom: 1rem; }
     .toolbar .spacer { flex: 1; }
@@ -160,6 +176,57 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       @if (n.type === 'bookmark' && !editing()) {
         <small class="ai-hint">Podrás preguntar a la IA sobre enlaces cuando Synap pueda leer el contenido del artículo.</small>
       }
+      <ng-template #metaBlock let-n>
+          <div class="meta">
+            <span class="type"><i [class]="meta(n).icon"></i>{{ meta(n).label }}</span>
+            <app-note-status-control [note]="n" [heading]="displayTitle(n) ?? 'la nota'" />
+            <span [title]="fullDate(n.createdAt)"><i class="pi pi-calendar"></i>Creada {{ n.createdAt | relativeTime }}</span>
+            @if (wasEdited(n)) {
+              <span [title]="fullDate(n.updatedAt)"><i class="pi pi-pencil"></i>Editada {{ n.updatedAt | relativeTime }}</span>
+            }
+          </div>
+      </ng-template>
+
+      <ng-template #areaBlock let-n>
+          <!-- specs/knowledge-vault «Elegir el elemento de una nota». -->
+          <div class="area-row">
+            @if (editingArea()) {
+              <app-area-picker class="area-picker" [options]="areas.options()" [value]="n.areaId ?? null" (valueChange)="setArea(n, $event)" size="small" placeholder="Sin elemento" />
+              <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="editingArea.set(false)" />
+            } @else if (n.areaId) {
+              <i class="pi pi-folder"></i>
+              <a [routerLink]="['/app/ambitos', n.areaId]">{{ areaPath(n) }}</a>
+              <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cambiar elemento" (onClick)="editArea()" />
+            } @else {
+              <p-button label="Asignar a un elemento" icon="pi pi-folder" size="small" severity="secondary" [text]="true" (onClick)="editArea()" />
+            }
+          </div>
+      </ng-template>
+
+      <ng-template #tagsBlock let-n>
+          @if (n.tags.length > 0) {
+            <div class="tags">
+              @for (tag of n.tags; track tag) {
+                <span class="tag-ask">
+                  <p-tag [value]="'#' + tag" severity="secondary" />
+                  <p-button
+                    icon="pi pi-sparkles"
+                    severity="secondary"
+                    [text]="true"
+                    [rounded]="true"
+                    size="small"
+                    [ariaLabel]="'Preguntar sobre #' + tag"
+                    routerLink="/app/assistant"
+                    [queryParams]="{ tag: tag }"
+                  />
+                </span>
+              }
+            </div>
+          }
+      </ng-template>
+
+      <div class="layout" [class.wide]="wide()">
+      <div class="main">
       <article class="sheet">
         @if (editing()) {
           <form class="edit-form" [formGroup]="editForm" (ngSubmit)="save(n)" (keydown)="onEditKeydown($event, n)">
@@ -191,28 +258,13 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
           </form>
         } @else {
           <h1 [class.untitled]="!displayTitle(n)">{{ displayTitle(n) ?? 'Sin título' }}</h1>
-          <div class="meta">
-            <span class="type"><i [class]="meta(n).icon"></i>{{ meta(n).label }}</span>
-            <app-note-status-control [note]="n" [heading]="displayTitle(n) ?? 'la nota'" />
-            <span [title]="fullDate(n.createdAt)"><i class="pi pi-calendar"></i>Creada {{ n.createdAt | relativeTime }}</span>
-            @if (wasEdited(n)) {
-              <span [title]="fullDate(n.updatedAt)"><i class="pi pi-pencil"></i>Editada {{ n.updatedAt | relativeTime }}</span>
-            }
-          </div>
+          @if (!wide()) {
+            <ng-container *ngTemplateOutlet="metaBlock; context: { $implicit: n }" />
+          }
 
-          <!-- specs/knowledge-vault «Elegir el elemento de una nota». -->
-          <div class="area-row">
-            @if (editingArea()) {
-              <app-area-picker class="area-picker" [options]="areas.options()" [value]="n.areaId ?? null" (valueChange)="setArea(n, $event)" size="small" placeholder="Sin elemento" />
-              <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="editingArea.set(false)" />
-            } @else if (n.areaId) {
-              <i class="pi pi-folder"></i>
-              <a [routerLink]="['/app/ambitos', n.areaId]">{{ areaPath(n) }}</a>
-              <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cambiar elemento" (onClick)="editArea()" />
-            } @else {
-              <p-button label="Asignar a un elemento" icon="pi pi-folder" size="small" severity="secondary" [text]="true" (onClick)="editArea()" />
-            }
-          </div>
+          @if (!wide()) {
+            <ng-container *ngTemplateOutlet="areaBlock; context: { $implicit: n }" />
+          }
 
           @switch (n.type) {
             @case ('codeSnippet') {
@@ -235,24 +287,8 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
             }
           }
 
-          @if (n.tags.length > 0) {
-            <div class="tags">
-              @for (tag of n.tags; track tag) {
-                <span class="tag-ask">
-                  <p-tag [value]="'#' + tag" severity="secondary" />
-                  <p-button
-                    icon="pi pi-sparkles"
-                    severity="secondary"
-                    [text]="true"
-                    [rounded]="true"
-                    size="small"
-                    [ariaLabel]="'Preguntar sobre #' + tag"
-                    routerLink="/app/assistant"
-                    [queryParams]="{ tag: tag }"
-                  />
-                </span>
-              }
-            </div>
+          @if (!wide()) {
+            <ng-container *ngTemplateOutlet="tagsBlock; context: { $implicit: n }" />
           }
         }
       </article>
@@ -260,6 +296,18 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       @if (!editing()) {
         <app-note-reminders [noteId]="n.id" />
       }
+      </div>
+
+      @if (wide()) {
+        <aside class="side" aria-label="Datos de la nota">
+          <div class="sheet">
+            <ng-container *ngTemplateOutlet="metaBlock; context: { $implicit: n }" />
+            <ng-container *ngTemplateOutlet="areaBlock; context: { $implicit: n }" />
+            <ng-container *ngTemplateOutlet="tagsBlock; context: { $implicit: n }" />
+          </div>
+        </aside>
+      }
+      </div>
 
       @if ((connections()?.length ?? 0) > 0 && !editing()) {
         <section class="related">
@@ -284,6 +332,9 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
 })
 export class NoteDetailPage {
   protected readonly notesStore = inject(NotesStore);
+  /** En lectura y con sitio para dos columnas (aprovechar-ancho-escritorio D5). */
+  private readonly wideHost = wideHost(900);
+  protected readonly wide = computed(() => this.wideHost() && !this.editing());
   private readonly noteService = inject(NoteService);
   private readonly markdownService = inject(MarkdownService);
   private readonly notifications = inject(NotificationService);

@@ -314,6 +314,38 @@ interface PickerOption {
       gap: 0.5rem;
     }
 
+    /*
+     * specs/web-experience «Las páginas de escritorio aprovechan el ancho y la altura»
+     * (aprovechar-ancho-escritorio D4): en escritorio la página ocupa la altura del contenido (la
+     * ventana menos el padding de 2rem del shell), la conversación se desplaza sola y el cuadro de
+     * pregunta queda al pie. Todo se lee en una columna centrada; la conversación ocupa el ancho
+     * entero para que su barra de desplazamiento quede en el borde y no en mitad de la pantalla.
+     */
+    @media (min-width: 768px) {
+      :host {
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - 4rem);
+        --chat-width: 1000px;
+      }
+
+      :host > * {
+        width: 100%;
+        max-width: var(--chat-width);
+        margin-inline: auto;
+        flex-shrink: 0;
+      }
+
+      :host > .chat-list {
+        flex: 1;
+        min-height: 0;
+        max-width: none;
+        overflow-y: auto;
+        margin-bottom: 1rem;
+        padding-inline: max(0px, (100% - var(--chat-width)) / 2);
+      }
+    }
+
     /* Answers that are a problem (no key, invalid key, quota, outage) rather than content */
     .msg-synap.is-problem {
       background: color-mix(in srgb, var(--synap-warn) 8%, var(--p-content-background));

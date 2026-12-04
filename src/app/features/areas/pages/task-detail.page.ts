@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -34,6 +35,7 @@ import {
 import { TaskService } from '../../../core/services/api/task.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
+import { wideHost } from '../../../core/utils/wide-host';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
 import { announceStatusChange } from '../store/area-tasks.store';
@@ -58,6 +60,7 @@ import { AreasStore } from '../store/areas.store';
     DialogModule,
     FormsModule,
     InputTextModule,
+    NgTemplateOutlet,
     NoteRemindersComponent,
     ProgressBarModule,
     RouterLink,
@@ -67,7 +70,19 @@ import { AreasStore } from '../store/areas.store';
     TextareaModule,
   ],
   styles: [`
-    :host { display: block; max-width: 760px; }
+    :host { display: block; }
+
+    /*
+     * specs/web-experience «Las páginas de escritorio aprovechan el ancho y la altura»
+     * (aprovechar-ancho-escritorio D5): con sitio, título, descripción y checklist a la izquierda y
+     * las propiedades, los recordatorios y las acciones en una columna lateral.
+     */
+    .layout.wide { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; align-items: start; }
+    .side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .side .fields { grid-template-columns: 1fr; margin-top: 0; }
+    .side .danger-zone { margin-top: 0; }
+    .side app-note-reminders { display: block; }
+    textarea.tall { min-height: 12rem; }
 
     nav.crumbs {
       display: flex;
@@ -150,12 +165,7 @@ import { AreasStore } from '../store/areas.store';
         }
       </nav>
 
-      <div class="card">
-        <form (submit)="$event.preventDefault(); save()">
-          <div class="title-row">
-            <input pInputText class="title-input" [value]="title()" (input)="title.set($any($event.target).value)" [attr.maxlength]="maxTitle" aria-label="Título" />
-          </div>
-
+      <ng-template #props>
           <div class="fields">
             <div>
               <label>Estado</label>
@@ -190,8 +200,30 @@ import { AreasStore } from '../store/areas.store';
               <input id="task-due" type="date" pInputText class="full" [class.overdue]="overdue()" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" />
             </div>
           </div>
+      </ng-template>
 
-          <textarea pTextarea [value]="description()" (input)="description.set($any($event.target).value)" [attr.maxlength]="maxDescription" placeholder="Descripción (opcional)" aria-label="Descripción"></textarea>
+      <ng-template #sideBlocks>
+        <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
+
+        <div class="danger-zone">
+          <p-button label="Mover" icon="pi pi-arrows-alt" size="small" severity="secondary" [outlined]="true" (onClick)="openMove()" />
+          <p-button label="Eliminar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="confirmDelete()" />
+        </div>
+      </ng-template>
+
+      <div class="layout" [class.wide]="wide()">
+      <div class="main">
+      <div class="card">
+        <form (submit)="$event.preventDefault(); save()">
+          <div class="title-row">
+            <input pInputText class="title-input" [value]="title()" (input)="title.set($any($event.target).value)" [attr.maxlength]="maxTitle" aria-label="Título" />
+          </div>
+
+          @if (!wide()) {
+            <ng-container *ngTemplateOutlet="props" />
+          }
+
+          <textarea pTextarea [class.tall]="wide()" [value]="description()" (input)="description.set($any($event.target).value)" [attr.maxlength]="maxDescription" placeholder="Descripción (opcional)" aria-label="Descripción"></textarea>
 
           @if (dirty()) {
             <div class="save">
@@ -233,11 +265,19 @@ import { AreasStore } from '../store/areas.store';
         </section>
       </div>
 
-      <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
+      @if (!wide()) {
+        <ng-container *ngTemplateOutlet="sideBlocks" />
+      }
+      </div>
 
-      <div class="danger-zone">
-        <p-button label="Mover" icon="pi pi-arrows-alt" size="small" severity="secondary" [outlined]="true" (onClick)="openMove()" />
-        <p-button label="Eliminar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="confirmDelete()" />
+      @if (wide()) {
+        <aside class="side" aria-label="Propiedades de la tarea">
+          <div class="card">
+            <ng-container *ngTemplateOutlet="props" />
+          </div>
+          <ng-container *ngTemplateOutlet="sideBlocks" />
+        </aside>
+      }
       </div>
 
       <p-dialog header="Mover tarea" [visible]="moving()" (visibleChange)="moving.set($event)" [modal]="true" [dismissableMask]="true" [draggable]="false" [style]="{ width: 'min(440px, calc(100vw - 2rem))' }">
@@ -271,6 +311,9 @@ export class TaskDetailPage {
   protected readonly maxItemText = MAX_CHECKLIST_TEXT;
   protected readonly statusOptions = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
   protected readonly priorityOptions = TASK_PRIORITIES.map((value) => ({ value, label: TASK_PRIORITY_LABELS[value] }));
+
+  /** Con sitio para dos columnas (aprovechar-ancho-escritorio D5). */
+  protected readonly wide = wideHost(900);
 
   protected readonly task = signal<TaskDetail | null>(null);
   protected readonly state = signal<'loading' | 'found' | 'missing'>('loading');
