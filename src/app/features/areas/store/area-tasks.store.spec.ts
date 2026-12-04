@@ -16,13 +16,13 @@ const task = (id: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
 describe('AreaTasksStore', () => {
   let store: AreaTasksStore;
   let areaService: { tasks: ReturnType<typeof vi.fn> };
-  let taskService: { setStatus: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
+  let taskService: Record<'setStatus' | 'create' | 'get' | 'updateItem', ReturnType<typeof vi.fn>>;
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     localStorage.clear();
     areaService = { tasks: vi.fn(() => of([task('a'), task('b', { status: 'done' })])) };
-    taskService = { setStatus: vi.fn(), create: vi.fn() };
+    taskService = { setStatus: vi.fn(), create: vi.fn(), get: vi.fn(), updateItem: vi.fn() };
     notifications = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -106,5 +106,47 @@ describe('AreaTasksStore', () => {
 
     expect(store.groups().todo.map((t) => t.id)).toEqual(['a']);
     expect(notifications.error).toHaveBeenCalled();
+  });
+
+  describe('checklist en la lista (tarea 2.13)', () => {
+    const items = [
+      { id: 'i1', text: 'Uno', done: false, position: 0 },
+      { id: 'i2', text: 'Dos', done: false, position: 1 },
+      { id: 'i3', text: 'Tres', done: false, position: 2 },
+    ];
+
+    beforeEach(async () => {
+      areaService.tasks.mockReturnValue(of([task('a', { checklistTotal: 3 })]));
+      taskService.get.mockReturnValue(of({ id: 'a', checklist: items }));
+      await store.load('web');
+      await store.loadChecklist('a');
+    });
+
+    it('loads the checklist once', async () => {
+      await store.loadChecklist('a');
+
+      expect(taskService.get).toHaveBeenCalledTimes(1);
+      expect(store.checklists()['a'].map((i) => i.text)).toEqual(['Uno', 'Dos', 'Tres']);
+    });
+
+    it('marks an item and updates the row progress without touching the status', async () => {
+      taskService.updateItem.mockReturnValue(of({ items: items.map((i) => (i.id === 'i1' ? { ...i, done: true } : i)), done: 1, total: 3 }));
+
+      await store.toggleItem('a', 'i1', true);
+
+      expect(taskService.updateItem).toHaveBeenCalledWith('a', 'i1', { done: true });
+      expect(store.checklists()['a'][0].done).toBe(true);
+      expect(store.tasks()[0]).toMatchObject({ checklistDone: 1, checklistTotal: 3, status: 'todo' });
+    });
+
+    it('undoes the mark and warns when the server refuses it', async () => {
+      taskService.updateItem.mockReturnValue(throwError(() => new Error('nope')));
+
+      await store.toggleItem('a', 'i1', true);
+
+      expect(store.checklists()['a'][0].done).toBe(false);
+      expect(store.tasks()[0].checklistDone).toBe(0);
+      expect(notifications.error).toHaveBeenCalled();
+    });
   });
 });

@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { AreaService } from '../../../core/services/api/area.service';
 import { TaskService } from '../../../core/services/api/task.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { TaskInput, TaskStatus, TaskStatusChange, TaskSummary, groupTasksByStatus } from '../../../core/models';
+import { ChecklistItem, TaskInput, TaskStatus, TaskStatusChange, TaskSummary, groupTasksByStatus } from '../../../core/models';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { AreasStore } from './areas.store';
 
@@ -48,6 +48,8 @@ export class AreaTasksStore {
   private readonly _view = signal<TaskView>(readView());
   private readonly _loading = signal(false);
   private readonly _saving = signal(false);
+  /** Checklists ya desplegadas en la lista, por tarea: se piden la primera vez que se abren. */
+  private readonly _checklists = signal<Record<string, ChecklistItem[]>>({});
 
   readonly tasks = this._tasks.asReadonly();
   readonly includeDescendants = this._includeDescendants.asReadonly();
@@ -56,10 +58,12 @@ export class AreaTasksStore {
   readonly saving = this._saving.asReadonly();
 
   readonly groups = computed(() => groupTasksByStatus(this._tasks()));
+  readonly checklists = this._checklists.asReadonly();
 
   async load(areaId: string): Promise<void> {
     if (this._areaId() !== areaId) {
       this._tasks.set([]);
+      this._checklists.set({});
     }
     this._areaId.set(areaId);
     this._loading.set(true);
@@ -121,6 +125,46 @@ export class AreaTasksStore {
       this._tasks.set(before);
       this.report(err, 'No se pudo cambiar el estado.');
     }
+  }
+
+  /** Trae la checklist de una tarea para desplegarla en la lista; si ya se trajo, no repite. */
+  async loadChecklist(taskId: string): Promise<void> {
+    if (this._checklists()[taskId]) return;
+    try {
+      const task = await firstValueFrom(this.taskService.get(taskId));
+      this._checklists.update((all) => ({ ...all, [taskId]: task.checklist }));
+    } catch (err) {
+      this.report(err, 'No se pudo cargar la checklist.');
+    }
+  }
+
+  /**
+   * Marca o desmarca un ítem en el sitio, con el progreso de la fila, y lo deshace si el servidor
+   * lo rechaza. No toca el estado de la tarea (specs/tareas «Checklist de una tarea»).
+   */
+  async toggleItem(taskId: string, itemId: string, done: boolean): Promise<void> {
+    const items = this._checklists()[taskId];
+    if (!items?.some((i) => i.id === itemId && i.done !== done)) return;
+    const beforeTasks = this._tasks();
+    const beforeItems = items;
+
+    this.setChecklist(taskId, items.map((i) => (i.id === itemId ? { ...i, done } : i)));
+    try {
+      const view = await firstValueFrom(this.taskService.updateItem(taskId, itemId, { done }));
+      this.setChecklist(taskId, view.items);
+    } catch (err) {
+      this._tasks.set(beforeTasks);
+      this._checklists.update((all) => ({ ...all, [taskId]: beforeItems }));
+      this.report(err, 'No se pudo guardar la checklist.');
+    }
+  }
+
+  private setChecklist(taskId: string, items: ChecklistItem[]): void {
+    this._checklists.update((all) => ({ ...all, [taskId]: items }));
+    const done = items.filter((i) => i.done).length;
+    this._tasks.update((tasks) =>
+      tasks.map((t) => (t.id === taskId ? { ...t, checklistDone: done, checklistTotal: items.length } : t)),
+    );
   }
 
   private report(err: unknown, fallback: string): void {
