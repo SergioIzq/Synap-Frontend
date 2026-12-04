@@ -12,7 +12,7 @@ export class AreaService {
 
   /** Lista plana de elementos no archivados con los contadores de su subárbol. */
   tree(): Observable<AreaNode[]> {
-    return this.http.get<ApiResult<AreaNode[]>>(`${this.apiUrl}/tree`).pipe(map((res) => res.value));
+    return this.http.get<ApiResult<AreaNode[]>>(`${this.apiUrl}/tree`).pipe(map((res) => res.value.map(withParent)));
   }
 
   archived(): Observable<ArchivedArea[]> {
@@ -20,7 +20,9 @@ export class AreaService {
   }
 
   get(id: string): Observable<AreaDetail> {
-    return this.http.get<ApiResult<AreaDetail>>(`${this.apiUrl}/${id}`).pipe(map((res) => res.value));
+    return this.http
+      .get<ApiResult<AreaDetail>>(`${this.apiUrl}/${id}`)
+      .pipe(map(({ value }) => ({ ...withParent(value), children: (value.children ?? []).map(withParent) })));
   }
 
   create(input: AreaInput): Observable<string> {
@@ -56,4 +58,12 @@ export class AreaService {
       .get<ApiResult<TaskSummary[]>>(`${this.apiUrl}/${id}/tasks`, { params })
       .pipe(map((res) => res.value));
   }
+}
+
+/**
+ * El servidor omite los campos nulos, así que un ámbito llega sin `parentId`. Se normaliza a null
+ * aquí, porque el árbol agrupa por padre y busca las raíces con null (undefined !== null).
+ */
+function withParent<T extends { parentId?: string | null }>(area: T): T {
+  return { ...area, parentId: area.parentId ?? null };
 }

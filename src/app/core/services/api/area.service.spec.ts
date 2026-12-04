@@ -26,6 +26,14 @@ describe('AreaService', () => {
     expect(await promise).toEqual([node]);
   });
 
+  it('tree() treats an element without parentId as a root, as the server sends it', async () => {
+    const promise = firstValueFrom(service.tree());
+    http.expectOne({ method: 'GET', url: `${base}/tree` }).flush({
+      value: [{ id: 'm', name: 'Montrel', color: 'orange', levelNames: ['Cliente'], pending: 0, done: 0, total: 0 }],
+    });
+    expect((await promise)[0].parentId).toBeNull();
+  });
+
   it('create() posts the element and returns its id', async () => {
     const promise = firstValueFrom(service.create({ parentId: 'p', name: 'ACME', kind: 'Cliente' }));
     const req = http.expectOne({ method: 'POST', url: base });
@@ -84,7 +92,7 @@ describe('AreaService', () => {
     expect(await archived).toEqual([]);
 
     const detail = firstValueFrom(service.get('a'));
-    http.expectOne({ method: 'GET', url: `${base}/a` }).flush({ value: { id: 'a' } });
-    expect(await detail).toEqual({ id: 'a' });
+    http.expectOne({ method: 'GET', url: `${base}/a` }).flush({ value: { id: 'a', children: [{ id: 'b', parentId: 'a' }] } });
+    expect(await detail).toEqual({ id: 'a', parentId: null, children: [{ id: 'b', parentId: 'a' }] });
   });
 });
