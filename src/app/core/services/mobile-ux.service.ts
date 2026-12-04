@@ -34,7 +34,7 @@ export class MobileUxService {
     if (this.started || typeof window === 'undefined' || !isTouch()) return;
     this.started = true;
 
-    const stops = [this.dragToCloseSheets(), this.enterKeyNext(), this.backClosesSheets()];
+    const stops = [this.dragToCloseSheets(), this.enterKeyNext(), this.backClosesSheets(), this.iosViewportGap()];
     const sub = this.messages.messageObserver.subscribe((m) => {
       const severity = (Array.isArray(m) ? m[0] : m)?.severity;
       if (severity === 'success') haptic('success');
@@ -47,6 +47,38 @@ export class MobileUxService {
       sub.unsubscribe();
       this.started = false;
     });
+  }
+
+  // ── iOS instalada: hueco bajo la barra inferior ──
+  /**
+   * En la web instalada de iOS con barra de estado translúcida, el viewport mide menos que la
+   * pantalla (le falta la altura de la barra de estado) y `position: fixed; bottom: 0` deja una
+   * franja vacía debajo. Se publica esa diferencia en --synap-viewport-gap para que el shell baje
+   * la barra hasta el borde. Solo iOS (`navigator.standalone`): en Android la pantalla incluye las
+   * barras del sistema y la diferencia no es un hueco.
+   */
+  private iosViewportGap(): () => void {
+    if ((navigator as Navigator & { standalone?: boolean }).standalone !== true) return () => undefined;
+    const root = document.documentElement;
+
+    const update = () => {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const screenHeight = portrait
+        ? Math.max(screen.width, screen.height)
+        : Math.min(screen.width, screen.height);
+      const gap = screenHeight - window.innerHeight;
+      // Por encima de ~una barra de estado no es este fallo (teclado, ventana partida…): no se toca.
+      root.style.setProperty('--synap-viewport-gap', gap > 0 && gap <= 80 ? `${gap}px` : '0px');
+    };
+
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      root.style.removeProperty('--synap-viewport-gap');
+    };
   }
 
   // ── Hojas inferiores: arrastrar la cabecera hacia abajo para cerrar ──
