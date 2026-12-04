@@ -39,6 +39,12 @@ export class AreaService {
     return this.http.post<ApiResult>(`${this.apiUrl}/${id}/move`, { parentId }).pipe(map(() => undefined));
   }
 
+  /** El nuevo orden de todos los hijos no archivados de `parentId`, o de los ámbitos con null. */
+  reorder(parentId: string | null, areaIds: string[]): Observable<void> {
+    const url = parentId ? `${this.apiUrl}/${parentId}/children/order` : `${this.apiUrl}/order`;
+    return this.http.put<ApiResult>(url, { areaIds }).pipe(map(() => undefined));
+  }
+
   archive(id: string): Observable<void> {
     return this.http.post<ApiResult>(`${this.apiUrl}/${id}/archive`, null).pipe(map(() => undefined));
   }

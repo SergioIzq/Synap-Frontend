@@ -6,7 +6,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { AreasStore } from './areas.store';
 
 const node = (id: string, parentId: string | null, name: string, extra: Partial<AreaNode> = {}): AreaNode => ({
-  id, parentId, name, kind: null, color: null, icon: null, levelNames: null, pending: 0, done: 0, total: 0, ...extra,
+  id, parentId, name, kind: null, color: null, icon: null, levelNames: null, position: 0, pending: 0, done: 0, total: 0, ...extra,
 });
 
 /** Montrel (azul) › ACME › {Web, App}; Universidad suelta. */
@@ -21,12 +21,12 @@ const NODES: AreaNode[] = [
 /** ambitos-y-tareas tarea 2.2. */
 describe('AreasStore', () => {
   let store: AreasStore;
-  let service: { tree: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; move: ReturnType<typeof vi.fn> };
+  let service: { tree: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; move: ReturnType<typeof vi.fn>; reorder: ReturnType<typeof vi.fn> };
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     localStorage.clear();
-    service = { tree: vi.fn(() => of(NODES)), create: vi.fn(), delete: vi.fn(), move: vi.fn() };
+    service = { tree: vi.fn(() => of(NODES)), create: vi.fn(), delete: vi.fn(), move: vi.fn(), reorder: vi.fn(() => of(undefined)) };
     notifications = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -126,5 +126,47 @@ describe('AreasStore', () => {
 
     expect(store.error()).toBe('No se pudieron cargar tus ámbitos.');
     expect(store.loaded()).toBe(false);
+  });
+
+  /** ambitos-y-tareas tarea 2.12: orden manual (specs/ambitos «Reordenar hermanos»). */
+  describe('orden manual', () => {
+    const UNI = [
+      node('uni', null, 'Universidad'),
+      node('cuarto', 'uni', 'Cuarto', { position: 0 }),
+      node('primero', 'uni', 'Primero', { position: 1 }),
+      node('segundo', 'uni', 'Segundo', { position: 2 }),
+    ];
+    const childNames = () => store.tree()[0].children.map((n) => n.name);
+
+    it('orders siblings by position, not by name', async () => {
+      service.tree.mockReturnValue(of(UNI));
+      await store.load();
+
+      expect(childNames()).toEqual(['Cuarto', 'Primero', 'Segundo']);
+    });
+
+    it('reorders at once, saves the whole order and does not reload', async () => {
+      service.tree.mockReturnValue(of(UNI));
+      await store.load();
+
+      const saved = store.reorder('uni', ['primero', 'segundo', 'cuarto']);
+      expect(childNames()).toEqual(['Primero', 'Segundo', 'Cuarto']);
+
+      expect(await saved).toBe(true);
+      expect(service.reorder).toHaveBeenCalledWith('uni', ['primero', 'segundo', 'cuarto']);
+      expect(service.tree).toHaveBeenCalledTimes(1);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('tells and reloads the server order when the change is refused', async () => {
+      service.tree.mockReturnValue(of(UNI));
+      await store.load();
+      service.reorder.mockReturnValue(throwError(() => new Error('network')));
+
+      expect(await store.reorder('uni', ['primero', 'segundo', 'cuarto'])).toBe(false);
+
+      expect(notifications.error).toHaveBeenCalledWith('No se pudo cambiar el orden.');
+      expect(childNames()).toEqual(['Cuarto', 'Primero', 'Segundo']);
+    });
   });
 });
