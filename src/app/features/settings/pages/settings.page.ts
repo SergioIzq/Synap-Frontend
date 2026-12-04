@@ -12,9 +12,11 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { AuthService } from '../../../core/services/api/auth.service';
 import { ApiTokenStatus } from '../../../core/models';
 import { ThemePreference, ThemeService } from '../../../core/services/theme.service';
+import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsStore } from '../store/settings.store';
 import { formatDateTime } from '../../../core/utils/dates';
@@ -50,6 +52,7 @@ interface ModelOption {
     TagModule,
     InputTextModule,
     SelectButtonModule,
+    ToggleSwitchModule,
     AccountSettingsComponent,
     MemorySettingsComponent,
     CalendarSettingsComponent,
@@ -88,6 +91,7 @@ interface ModelOption {
       i { color: var(--p-primary-color); font-size: 1.1rem; }
     }
 
+    .sound-toggle { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
     .section-description {
       margin: 0 0 1.25rem;
       color: var(--p-text-muted-color);
@@ -398,6 +402,14 @@ interface ModelOption {
               <span>{{ option.label }}</span>
             </ng-template>
           </p-selectbutton>
+          <div class="sound-toggle">
+            <p-toggleswitch
+              [ngModel]="completionSound.enabled()"
+              (ngModelChange)="completionSound.setEnabled($event)"
+              inputId="completion-sound"
+            />
+            <label for="completion-sound">Sonido al completar</label>
+          </div>
         </p-card>
 
         <!-- ─── Cuenta ──────────────────────────────────────────────── -->
@@ -415,6 +427,7 @@ interface ModelOption {
 export class SettingsPage implements OnInit {
   protected readonly settingsStore = inject(SettingsStore);
   protected readonly themeService = inject(ThemeService);
+  protected readonly completionSound = inject(CompletionSoundService);
   private readonly authService = inject(AuthService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly notifications = inject(NotificationService);

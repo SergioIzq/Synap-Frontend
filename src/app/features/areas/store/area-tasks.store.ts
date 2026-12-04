@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { AreaService } from '../../../core/services/api/area.service';
 import { TaskService } from '../../../core/services/api/task.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { ChecklistItem, TaskInput, TaskStatus, TaskStatusChange, TaskSummary, groupTasksByStatus } from '../../../core/models';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { AreasStore } from './areas.store';
@@ -41,6 +42,7 @@ export class AreaTasksStore {
   private readonly taskService = inject(TaskService);
   private readonly areasStore = inject(AreasStore);
   private readonly notifications = inject(NotificationService);
+  private readonly sound = inject(CompletionSoundService);
 
   private readonly _areaId = signal<string | null>(null);
   private readonly _tasks = signal<TaskSummary[]>([]);
@@ -148,7 +150,9 @@ export class AreaTasksStore {
     const beforeTasks = this._tasks();
     const beforeItems = items;
 
-    this.setChecklist(taskId, items.map((i) => (i.id === itemId ? { ...i, done } : i)));
+    const next = items.map((i) => (i.id === itemId ? { ...i, done } : i));
+    this.setChecklist(taskId, next);
+    if (done) this.sound.play(next.every((i) => i.done));
     try {
       const view = await firstValueFrom(this.taskService.updateItem(taskId, itemId, { done }));
       this.setChecklist(taskId, view.items);
