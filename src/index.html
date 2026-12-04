@@ -9,9 +9,12 @@
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="manifest" href="manifest.webmanifest" />
     <!-- iOS has no Web Share Target API / install prompt; these meta tags are what make
-         "Add to Home Screen" behave like an installed app (see design.md Decision 3). -->
+         "Add to Home Screen" behave like an installed app (see design.md Decision 3).
+         Barra de estado «default», como Kash: con «black-translucent» iOS deja el viewport de la
+         app instalada más corto que la pantalla y la barra inferior flota con una franja debajo. -->
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Synap" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="theme-color" content="#ffffff" />
