@@ -5,13 +5,14 @@ import { filter, map } from 'rxjs';
 import { TreeNode } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TreeModule } from 'primeng/tree';
+import type { TreeNodeDropEvent } from 'primeng/types/tree';
 import { AreaTreeNode, areaHex, areaIconClass } from '../../../core/models';
 import { AreasStore } from '../store/areas.store';
 import { AreaDialogComponent } from './area-dialog.component';
 
 /**
- * El árbol de ámbitos (specs/ambitos «Árbol lateral de ámbitos»): en el panel lateral de escritorio
- * y en la página «Ámbitos» del móvil. Cada nodo lleva icono, color heredado, nombre y pendientes;
+ * El árbol de ámbitos (specs/ambitos «Árbol de ámbitos»): en la columna del maestro-detalle de
+ * escritorio y en la página «Ámbitos» del móvil. Cada nodo lleva icono, color heredado, nombre y pendientes;
  * se recuerda qué nodos están desplegados y se marca el elemento abierto.
  */
 @Component({
@@ -107,6 +108,10 @@ import { AreaDialogComponent } from './area-dialog.component';
       (onNodeCollapse)="toggle($event.node, false)"
       ariaLabel="Ámbitos"
       [indentation]="0.85"
+      [draggableNodes]="true"
+      [droppableNodes]="true"
+      [validateDrop]="true"
+      (onNodeDrop)="drop($event)"
     >
       <ng-template #node let-node>
         <span class="row">
@@ -160,6 +165,8 @@ export class AreaTreeComponent {
       data: area,
       expanded: expanded.has(area.id),
       leaf: area.children.length === 0,
+      // Solo se suelta entre hermanos, nunca dentro de otro nodo: arrastrar reordena, no mueve.
+      droppable: false,
       children: area.children.map(toNode),
     });
     return this.store.tree().map(toNode);
@@ -167,6 +174,21 @@ export class AreaTreeComponent {
 
   constructor() {
     void this.store.ensureLoaded();
+  }
+
+  /**
+   * Reordenar arrastrando (specs/ambitos «Árbol de ámbitos»): solo se acepta soltar entre hermanos
+   * del mismo padre. Tras aceptar, PrimeNG ya ha recolocado el nodo en el array de hermanos, de
+   * donde se lee el nuevo orden.
+   */
+  protected drop(event: TreeNodeDropEvent): void {
+    const dragged = event.dragNode?.data as AreaTreeNode | undefined;
+    const target = event.dropNode?.data as AreaTreeNode | undefined;
+    if (!dragged || !target || event.dropPoint !== 'between' || dragged.parentId !== target.parentId) return;
+
+    event.accept?.();
+    const siblings = event.dropNode?.parent?.children ?? this.nodes();
+    void this.store.reorder(dragged.parentId, siblings.map((node) => node.key!));
   }
 
   protected toggle(node: TreeNode<AreaTreeNode>, expanded: boolean): void {

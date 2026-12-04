@@ -14,6 +14,8 @@ export interface AreaNode {
   icon: string | null;
   /** Solo en un ámbito: el nivel N nombra el tipo de los elementos a N pasos. */
   levelNames: string[] | null;
+  /** Orden manual entre hermanos: 0 es el primero. */
+  position: number;
   pending: number;
   done: number;
   total: number;
@@ -123,10 +125,12 @@ export function areaIconClass(icon: string | null | undefined): string {
   return `pi pi-${icon || DEFAULT_AREA_ICON}`;
 }
 
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+/** Por el orden manual (specs/ambitos); el nombre solo desempata. */
+const bySiblingOrder = (a: AreaNode, b: AreaNode) =>
+  a.position - b.position || a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
 
 /**
- * Construye el árbol desde la lista plana del servidor, ordenando hermanos por nombre y heredando
+ * Construye el árbol desde la lista plana del servidor, con los hermanos en su orden manual y heredando
  * el color. Un nodo cuyo padre no llega (archivado) no se muestra: el servidor ya excluye el
  * subárbol, esto solo cubre una respuesta incoherente.
  */
@@ -139,7 +143,7 @@ export function buildAreaTree(nodes: readonly AreaNode[]): AreaTreeNode[] {
   }
 
   const build = (parentId: string | null, depth: number, inherited: string | null, path: string[]): AreaTreeNode[] =>
-    [...(byParent.get(parentId) ?? [])].sort(byName).map((node) => {
+    [...(byParent.get(parentId) ?? [])].sort(bySiblingOrder).map((node) => {
       const effectiveColor = node.color ?? inherited;
       const nodePath = [...path, node.name];
       return {
