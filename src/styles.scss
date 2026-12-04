@@ -21,6 +21,9 @@
   --synap-code-bg: #f1f5f9;
 
   --synap-sidebar-bg: linear-gradient(160deg, #1e1b4b 0%, #312e81 100%);
+  /* Sólido e igual que <meta name="theme-color"> (ThemeService.THEME_COLOR): un degradado no casa
+     con la barra de estado de iOS y la cabecera se ve translúcida. */
+  --synap-mobile-header-bg: #1e1b4b;
   --synap-sidebar-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
   --synap-sidebar-brand: #e0e7ff;
   --synap-nav-text: rgba(255, 255, 255, 0.7);
@@ -62,6 +65,7 @@
   --synap-code-bg: #27272a;
 
   --synap-sidebar-bg: linear-gradient(160deg, #0f0c29 0%, #1e1b4b 100%);
+  --synap-mobile-header-bg: #0f0c29;
   --synap-sidebar-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
 
   --synap-mobile-bar-bg: rgba(24, 24, 27, 0.92);
