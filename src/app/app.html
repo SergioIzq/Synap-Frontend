@@ -5,6 +5,11 @@
      PrimeNG's toast + dialog code stays out of the initial bundle - long before any toast or
      confirmation is needed. -->
 @defer (on idle) {
+  @if (touch) {
+  <!-- Pantallas táctiles: avisos y confirmaciones con aspecto nativo (specs/experiencia-movil). -->
+  <app-snackbar />
+  <app-action-sheet />
+  } @else {
   <p-toast position="top-center" [preventDuplicates]="true" />
   <!-- Toast con botón «Ver» para el aviso de conexiones (smart-resurfacing, Decisión 2). -->
   <p-toast key="action" position="top-center" [preventDuplicates]="true">
@@ -23,4 +28,5 @@
     </ng-template>
   </p-toast>
   <p-confirmdialog [style]="{ width: 'min(420px, calc(100vw - 2rem))' }" />
+  }
 }
