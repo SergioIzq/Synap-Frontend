@@ -99,10 +99,8 @@ import { AreaDialogComponent } from './area-dialog.component';
       </div>
     }
 
-    @if (store.loaded() && store.tree().length === 0) {
-      <p class="empty">Aún no tienes ámbitos.</p>
-    }
-
+    <!-- Sin nodos no se pinta p-tree: su mensaje vacío por defecto sale en inglés. -->
+    @if (store.tree().length) {
     <p-tree
       [value]="nodes()"
       (onNodeExpand)="toggle($event.node, true)"
@@ -132,6 +130,9 @@ import { AreaDialogComponent } from './area-dialog.component';
         </span>
       </ng-template>
     </p-tree>
+    } @else if (store.loaded()) {
+      <p class="empty">Aún no tienes ámbitos.</p>
+    }
 
     <app-area-dialog (saved)="opened($event)" />
   `,
