@@ -34,6 +34,7 @@ import {
 } from '../../../core/models';
 import { TaskService } from '../../../core/services/api/task.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { wideHost } from '../../../core/utils/wide-host';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
@@ -299,6 +300,7 @@ export class TaskDetailPage {
   protected readonly areas = inject(AreasStore);
   private readonly service = inject(TaskService);
   private readonly notifications = inject(NotificationService);
+  private readonly sound = inject(CompletionSoundService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -432,7 +434,9 @@ export class TaskDetailPage {
     const t = this.task();
     if (!t) return;
     // Al momento: el progreso se actualiza sin esperar al servidor.
-    this.task.set({ ...t, checklist: t.checklist.map((i) => (i.id === item.id ? { ...i, done } : i)) });
+    const checklist = t.checklist.map((i) => (i.id === item.id ? { ...i, done } : i));
+    this.task.set({ ...t, checklist });
+    if (done) this.sound.play(checklist.every((i) => i.done));
     if (!(await this.applyChecklist(this.service.updateItem(t.id, item.id, { done }), 'No se pudo marcar el ítem.'))) {
       this.task.set(t);
     }
