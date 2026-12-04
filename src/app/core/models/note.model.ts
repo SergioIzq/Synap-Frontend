@@ -40,6 +40,9 @@ export interface Note {
   metadataTitle: string | null;
   metadataDescription: string | null;
   metadataImageUrl: string | null;
+  /** Elemento del que cuelga la nota (ambitos-y-tareas), con su nombre. */
+  areaId?: string | null;
+  areaName?: string | null;
 }
 
 export interface CreateNoteRequest {
@@ -50,6 +53,8 @@ export interface CreateNoteRequest {
   tags?: string[];
   /** Omitted or null creates a note with no status, which is the default. */
   status?: NoteStatus | null;
+  /** Elemento al que queda asignada la nota. */
+  areaId?: string | null;
 }
 
 export interface UpdateNoteRequest {
@@ -95,4 +100,6 @@ export interface NoteSearchParams {
   status?: readonly NoteStatusFilterValue[] | null;
   page?: number;
   pageSize?: number;
+  /** Solo las notas que cuelgan directamente de este elemento. */
+  areaId?: string | null;
 }

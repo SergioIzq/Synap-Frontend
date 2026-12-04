@@ -32,6 +32,16 @@ export const routes: Routes = [
           import('./features/calendar/pages/calendar.page').then((m) => m.CalendarPage),
       },
       {
+        path: 'ambitos',
+        loadChildren: () => import('./features/areas/areas.routes').then((m) => m.AREAS_ROUTES),
+      },
+      {
+        // También el destino del enlace de los recordatorios de Telegram (ReminderMessage).
+        path: 'tareas/:id',
+        loadComponent: () =>
+          import('./features/areas/pages/task-detail.page').then((m) => m.TaskDetailPage),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/pages/settings.page').then((m) => m.SettingsPage),

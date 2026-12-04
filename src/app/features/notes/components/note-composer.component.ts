@@ -20,6 +20,8 @@ import { NOTE_STATUSES, NOTE_STATUS_LABELS, NoteStatus, NoteType } from '../../.
 import { NotesStore } from '../store/notes.store';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { tagSuggestions } from '../../../shared/tag-suggestions';
+import { AreaPickerComponent } from '../../areas/components/area-picker.component';
+import { AreasStore } from '../../areas/store/areas.store';
 
 const MAX_TAGS = 10;
 
@@ -33,6 +35,7 @@ const MAX_TAGS = 10;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    AreaPickerComponent,
     ReactiveFormsModule,
     ButtonModule,
     InputTagsModule,
@@ -77,11 +80,13 @@ const MAX_TAGS = 10;
     .actions { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
     .hint { font-size: 0.75rem; color: var(--p-text-muted-color); }
     .status ::ng-deep .p-select { min-width: 150px; }
+    .area { width: 200px; }
 
     @media (max-width: 767px) {
       .hint { display: none; }
       .footer p-selectbutton { width: 100%; }
       .status, .status ::ng-deep .p-select { width: 100%; min-width: 0; }
+      .area { width: 100%; }
     }
   `],
   template: `
@@ -145,6 +150,7 @@ const MAX_TAGS = 10;
               aria-label="Estado (opcional)"
             />
           </span>
+          <app-area-picker class="area" [options]="areas.options()" [(value)]="areaId" size="small" placeholder="Sin elemento" />
           <div class="actions">
             <span class="hint">Ctrl/⌘ + Enter</span>
             <p-button label="Cancelar" severity="secondary" [text]="true" size="small" (onClick)="cancel()" />
@@ -190,14 +196,23 @@ export class NoteComposerComponent {
 
   protected readonly expanded = signal(false);
 
+  protected readonly areas = inject(AreasStore);
+  /** Elemento al que quedará asignada la nota (specs/knowledge-vault «Elegir el elemento de una nota»). */
+  protected readonly areaId = signal<string | null>(null);
+
   constructor() {
     // PrimeNG clears the field after adding a chip without an input event - reset the filter.
     this.form.controls.tags.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.tags.reset());
   }
   protected readonly saving = signal(false);
 
-  /** Expands the composer and focuses the content (used by the "n" shortcut and ?compose=1). */
-  open(): void {
+  /**
+   * Expands the composer and focuses the content (used by the "n" shortcut and ?compose=1).
+   * `areaId` llega desde «Nueva nota» en la página de un elemento: la nota nace asignada a él.
+   */
+  open(areaId?: string | null): void {
+    if (areaId !== undefined) this.areaId.set(areaId);
+    void this.areas.ensureLoaded();
     this.expanded.set(true);
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus(), {
       injector: this.injector,
@@ -224,7 +239,7 @@ export class NoteComposerComponent {
     const { title, content, tags, type, status } = this.form.getRawValue();
     this.saving.set(true);
     try {
-      await this.notesStore.create({ type, title: title.trim() || null, content, tags, status });
+      await this.notesStore.create({ type, title: title.trim() || null, content, tags, status, areaId: this.areaId() });
       void this.notesStore.loadTags();
       this.close();
     } catch {
@@ -264,6 +279,7 @@ export class NoteComposerComponent {
   private close(): void {
     this.form.reset({ title: '', content: '', tags: [], type: null, status: null });
     this.tags.reset();
+    this.areaId.set(null);
     this.expanded.set(false);
   }
 }

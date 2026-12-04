@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
@@ -5,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService } from 'primeng/api';
 import { SettingsService } from '../../../core/services/api/settings.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { CalendarStore } from '../../calendar/store/calendar.store';
 import { CalendarSettingsComponent } from './calendar-settings.component';
 
 const NO_CALENDAR = { connection: null };
@@ -65,6 +67,11 @@ describe('CalendarSettingsComponent', () => {
         { provide: SettingsService, useValue: service },
         { provide: ConfirmationService, useValue: { confirm } },
         { provide: NotificationService, useValue: notifications },
+        // La lista de calendarios no es lo que se prueba aquí; sin stub, su petición nunca responde.
+        {
+          provide: CalendarStore,
+          useValue: { calendars: signal([]), syncing: signal(false), loadCalendars: vi.fn().mockResolvedValue(undefined) },
+        },
       ],
     });
   });

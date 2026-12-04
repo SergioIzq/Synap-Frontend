@@ -12,6 +12,9 @@ export interface Reminder {
   recurrence: Recurrence;
   noteId: string | null;
   noteTitle: string | null;
+  /** Tarea ligada (ambitos-y-tareas); null también cuando la tarea se borró. */
+  taskId?: string | null;
+  taskTitle?: string | null;
 }
 
 /**
@@ -30,6 +33,8 @@ export interface ReminderInput {
   dueAtUtc: string;
   recurrence?: Recurrence;
   noteId?: string | null;
+  /** Al editar, null o ausente deja el enlace a la tarea como estaba. */
+  taskId?: string | null;
   timezone?: string;
 }
 

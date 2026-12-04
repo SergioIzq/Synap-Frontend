@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { CalendarViewComponent } from './calendar-view.component';
+import { CalendarViewComponent, toFcTask } from './calendar-view.component';
+import { TaskSummary } from '../../../core/models';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
@@ -17,10 +18,13 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
     requestSync: vi.fn().mockResolvedValue(undefined),
     setScope: vi.fn(),
     toggleCalendarVisibility: vi.fn(),
+    setShowTasks: vi.fn(),
     reset: vi.fn(),
     calendars: signal(cals).asReadonly(),
     events: signal(events).asReadonly(),
     visibleEvents: computed(() => events),
+    visibleTasks: computed(() => [] as TaskSummary[]),
+    showTasks: signal(true).asReadonly(),
     hasCalendar: computed(() => cals.length > 0),
     scope: signal<'all' | 'personal' | 'work'>('all').asReadonly(),
     hiddenCalendars: signal(new Set<string>()).asReadonly(),
@@ -77,5 +81,48 @@ describe('CalendarViewComponent', () => {
 
     const toggles = fixture.debugElement.queryAll(By.css('.cal-toggle'));
     expect(toggles.length).toBe(2);
+  });
+
+  /** specs/tareas «Tareas con fecha límite en la vista Calendario». */
+  it('ofrece el interruptor «Mostrar tareas», que llega al store', async () => {
+    const spy = makeStoreSpy([calendarStub()]);
+    TestBed.configureTestingModule({
+      imports: [CalendarViewComponent],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }],
+    });
+    const fixture = TestBed.createComponent(CalendarViewComponent);
+    vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const label = fixture.debugElement.query(By.css('.tasks-switch'));
+    expect(label.nativeElement.textContent).toContain('Mostrar tareas');
+    const input = label.query(By.css('input')).nativeElement as HTMLInputElement;
+    input.click();
+    fixture.detectChanges();
+    expect(spy.setShowTasks).toHaveBeenCalledWith(false);
+  });
+
+  describe('toFcTask', () => {
+    const task = (over: Partial<TaskSummary> = {}) =>
+      ({
+        id: 't1', title: 'Entregar práctica 2', status: 'todo', priority: 'high', dueDate: '2026-12-15',
+        areaId: 'a1', areaName: 'Cálculo', areaColor: 'green', checklistDone: 0, checklistTotal: 0, ...over,
+      }) as TaskSummary;
+    type FcTask = { start: string; allDay: boolean; editable: boolean; classNames: string[]; extendedProps: { taskId: string; taskColor: string } };
+
+    it('es de día completo en su fecha límite, de solo lectura y con el color de su elemento', () => {
+      const ev = toFcTask(task(), '2026-12-01') as FcTask;
+      expect(ev.start).toBe('2026-12-15');
+      expect(ev.allDay).toBe(true);
+      expect(ev.editable).toBe(false);
+      expect(ev.classNames).toEqual(['synap-task']);
+      expect(ev.extendedProps).toEqual({ taskId: 't1', taskColor: '#22c55e' });
+    });
+
+    it('marca las hechas como tachadas y las vencidas no hechas como resaltadas', () => {
+      expect((toFcTask(task({ status: 'done', dueDate: '2026-11-01' }), '2026-12-01') as FcTask).classNames).toContain('synap-task--done');
+      expect((toFcTask(task({ dueDate: '2026-11-01' }), '2026-12-01') as FcTask).classNames).toContain('synap-task--overdue');
+    });
   });
 });

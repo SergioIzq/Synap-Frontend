@@ -1,8 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { CalendarStore } from './calendar.store';
+import { CalendarStore, taskDayRange } from './calendar.store';
 import { CalendarService } from '../services/calendar.service';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
+import { TaskService } from '../../../core/services/api/task.service';
+import { TaskSummary } from '../../../core/models';
+
+const mockTask = (over: Partial<TaskSummary> = {}): TaskSummary => ({
+  id: 'task-1', title: 'Entregar práctica 2', status: 'todo', priority: 'high', dueDate: '2026-12-15',
+  areaId: 'area-1', areaName: 'Cálculo', areaColor: 'green', checklistDone: 0, checklistTotal: 0,
+  ...over,
+} as TaskSummary);
 
 const mockCalendar = (): CalendarDto => ({
   id: 'cal-1', name: 'Personal', color: '#3b82f6', scope: 'personal', enabled: true, lastSyncedAt: null,
@@ -26,11 +34,18 @@ function mockService() {
 describe('CalendarStore', () => {
   let store: CalendarStore;
   let service: ReturnType<typeof mockService>;
+  let taskService: { byDueDate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    localStorage.removeItem('calendar_show_tasks');
     service = mockService();
+    taskService = { byDueDate: vi.fn(() => of([])) };
     TestBed.configureTestingModule({
-      providers: [CalendarStore, { provide: CalendarService, useValue: service }],
+      providers: [
+        CalendarStore,
+        { provide: CalendarService, useValue: service },
+        { provide: TaskService, useValue: taskService },
+      ],
     });
     store = TestBed.inject(CalendarStore);
     store.reset();
@@ -108,5 +123,51 @@ describe('CalendarStore', () => {
     await store.requestSync();
     expect(service.requestSync).toHaveBeenCalled();
     expect(service.listCalendars).toHaveBeenCalled();
+  });
+
+  /** specs/tareas «Tareas con fecha límite en la vista Calendario». */
+  describe('tareas', () => {
+    beforeEach(() => {
+      service.listEvents.mockReturnValue(of({ isSuccess: true, isFailure: false, value: { events: [mockEvent()] } }));
+    });
+
+    it('pide las tareas del rango visible, cuyo final es exclusivo', async () => {
+      taskService.byDueDate.mockReturnValue(of([mockTask()]));
+      await store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
+
+      expect(taskService.byDueDate).toHaveBeenCalledWith('2026-12-14', '2026-12-20');
+      expect(store.visibleTasks().map((t) => t.id)).toEqual(['task-1']);
+    });
+
+    it('recorta el intervalo a 62 días', () => {
+      expect(taskDayRange(new Date(2026, 0, 1), new Date(2026, 5, 1))).toEqual({ from: '2026-01-01', to: '2026-03-03' });
+    });
+
+    it('el selector Personal · Trabajo no afecta a las tareas', async () => {
+      taskService.byDueDate.mockReturnValue(of([mockTask()]));
+      await store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
+
+      store.setScope('work');
+      expect(store.visibleTasks().length).toBe(1);
+    });
+
+    it('«Mostrar tareas» las oculta y se recuerda en localStorage', async () => {
+      taskService.byDueDate.mockReturnValue(of([mockTask()]));
+      await store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
+
+      store.setShowTasks(false);
+      expect(store.visibleTasks()).toEqual([]);
+      expect(store.tasks().length).toBe(1);
+      expect(localStorage.getItem('calendar_show_tasks')).toBe('false');
+      expect(store.events().length).toBe(1);
+    });
+
+    it('si fallan las tareas, los eventos se cargan igual', async () => {
+      taskService.byDueDate.mockReturnValue(throwError(() => new Error('network')));
+      await store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
+
+      expect(store.events().length).toBe(1);
+      expect(store.tasks()).toEqual([]);
+    });
   });
 });

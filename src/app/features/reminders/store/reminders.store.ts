@@ -85,6 +85,11 @@ export class RemindersStore {
     return await firstValueFrom(this.reminderService.forNote(noteId));
   }
 
+  /** Los pendientes de una tarea, para su detalle (ambitos-y-tareas). */
+  async forTask(taskId: string): Promise<Reminder[]> {
+    return await firstValueFrom(this.reminderService.forTask(taskId));
+  }
+
   // ---- Telegram ----
 
   async refreshTelegram(): Promise<void> {

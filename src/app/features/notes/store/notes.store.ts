@@ -199,6 +199,16 @@ export class NotesStore {
     await this.reloadNote(id);
   }
 
+  /** Asigna, cambia o quita (null) el elemento de la nota; no cuenta como editarla. */
+  async setArea(id: string, areaId: string | null): Promise<void> {
+    await this.mutate(
+      this.noteService.setArea(id, areaId),
+      areaId === null ? 'Elemento quitado' : 'Elemento asignado',
+      'No se pudo cambiar el elemento.',
+    );
+    await this.reloadNote(id);
+  }
+
   async update(id: string, request: UpdateNoteRequest): Promise<void> {
     await this.mutate(this.noteService.update(id, request), 'Nota actualizada', 'No se pudo actualizar la nota.');
     await this.reloadNote(id);
