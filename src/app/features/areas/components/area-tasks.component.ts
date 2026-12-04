@@ -22,8 +22,9 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 
 /**
  * Las tareas de un elemento en lista o tablero (specs/tareas «Tareas en la página de elemento en
- * lista o tablero»). La lista agrupa por estado con las hechas al final y plegadas; el tablero
- * cambia el estado al arrastrar entre columnas.
+ * lista o tablero»). La lista agrupa por estado con las hechas al final y plegadas, y despliega la
+ * checklist de cada tarea para marcarla allí mismo; el tablero cambia el estado al arrastrar entre
+ * columnas.
  */
 @Component({
   selector: 'app-area-tasks',
@@ -103,6 +104,35 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
       .title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
       &.done .title { text-decoration: line-through; color: var(--p-text-muted-color); }
     }
+
+    .task .title-link { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+
+    .chip.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border: 0;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      &:hover, &[aria-expanded='true'] { color: var(--p-text-color); }
+    }
+
+    .checklist {
+      list-style: none;
+      margin: -0.15rem 0 0.2rem;
+      padding: 0.35rem 0.7rem 0.45rem 1.4rem;
+      border: 1px solid var(--p-content-border-color);
+      border-top: 0;
+      border-radius: 0 0 var(--p-border-radius, 8px) var(--p-border-radius, 8px);
+      font-size: 0.85rem;
+
+      label { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.2rem 0; cursor: pointer; overflow-wrap: anywhere; }
+      input { margin-top: 0.15rem; accent-color: var(--p-primary-color); cursor: pointer; }
+      .checked { text-decoration: line-through; color: var(--p-text-muted-color); }
+    }
+
+    .row.open > .task { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 
     .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; flex-shrink: 0; font-size: 0.72rem; color: var(--p-text-muted-color); }
     .chip { padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--p-content-hover-background); white-space: nowrap; }
@@ -211,13 +241,45 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
     }
 
     <ng-template #taskRow let-task>
-      <a class="task" [routerLink]="['/app/tareas', task.id]" [class.done]="task.status === 'done'">
-        <span class="title">{{ task.title }}</span>
-        <span class="meta"><ng-container *ngTemplateOutlet="taskMeta; context: { $implicit: task }" /></span>
-      </a>
+      @let open = expanded().has(task.id);
+      <div class="row" [class.open]="open">
+        <div class="task" [class.done]="task.status === 'done'">
+          <a class="title title-link" [routerLink]="['/app/tareas', task.id]">{{ task.title }}</a>
+          <span class="meta">
+            <ng-container *ngTemplateOutlet="taskMeta; context: { $implicit: task, inList: true }" />
+            @if (task.checklistTotal > 0) {
+              <button
+                type="button"
+                class="chip toggle"
+                (click)="toggleChecklist(task.id)"
+                [attr.aria-expanded]="open"
+                [attr.aria-controls]="'checklist-' + task.id"
+                [attr.aria-label]="'Checklist: ' + task.checklistDone + ' de ' + task.checklistTotal"
+              >
+                <i class="pi pi-check-square" style="font-size: 0.65rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}
+                <i [class]="open ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" style="font-size: 0.6rem"></i>
+              </button>
+            }
+          </span>
+        </div>
+        @if (open) {
+          <ul class="checklist" [id]="'checklist-' + task.id">
+            @for (item of store.checklists()[task.id] ?? []; track item.id) {
+              <li>
+                <label>
+                  <input type="checkbox" [checked]="item.done" (change)="store.toggleItem(task.id, item.id, $any($event.target).checked)" />
+                  <span [class.checked]="item.done">{{ item.text }}</span>
+                </label>
+              </li>
+            } @empty {
+              <li class="empty">Cargando…</li>
+            }
+          </ul>
+        }
+      </div>
     </ng-template>
 
-    <ng-template #taskMeta let-task>
+    <ng-template #taskMeta let-task let-inList="inList">
       @if (showArea(task)) {
         <span class="chip area">{{ task.areaName }}</span>
       }
@@ -227,7 +289,7 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
           <i class="pi pi-calendar" style="font-size: 0.65rem"></i> {{ due(task) }}
         </span>
       }
-      @if (task.checklistTotal > 0) {
+      @if (task.checklistTotal > 0 && !inList) {
         <span class="chip"><i class="pi pi-check-square" style="font-size: 0.65rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
       }
     </ng-template>
@@ -251,6 +313,8 @@ export class AreaTasksComponent {
 
   protected readonly newTitle = signal('');
   protected readonly showDone = signal(false);
+  /** Tareas de la lista con la checklist desplegada. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   private readonly today = computed(() => todayIso());
 
   protected async add(): Promise<void> {
@@ -262,6 +326,16 @@ export class AreaTasksComponent {
     } catch {
       // El store ya avisó; se conserva el título escrito.
     }
+  }
+
+  protected toggleChecklist(taskId: string): void {
+    const next = new Set(this.expanded());
+    if (next.delete(taskId)) {
+      this.expanded.set(next);
+      return;
+    }
+    this.expanded.set(next.add(taskId));
+    void this.store.loadChecklist(taskId);
   }
 
   protected drop(event: CdkDragDrop<TaskStatus>): void {
