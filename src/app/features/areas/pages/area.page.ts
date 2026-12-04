@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ConfirmationService, MenuItem } from 'primeng/api';
@@ -36,6 +37,8 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     AreaPickerComponent,
     AreaTasksComponent,
     ButtonModule,
+    CdkDrag,
+    CdkDropList,
     DialogModule,
     MenuModule,
     ProgressBarModule,
@@ -98,6 +101,12 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     }
 
     :host ::ng-deep .p-progressbar { height: 0.35rem; }
+
+    /* Reordenar tarjetas arrastrando (specs/ambitos «Página de elemento»). */
+    .card[cdkDrag] { cursor: grab; }
+    .card.cdk-drag-preview { box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); cursor: grabbing; }
+    .card.cdk-drag-placeholder { opacity: 0.35; }
+    .cards.cdk-drop-list-dragging .card:not(.cdk-drag-placeholder) { transition: transform 0.2s ease; }
 
     .notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
     .notes a {
@@ -169,9 +178,21 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       @if (a.children.length > 0) {
         <section>
           <h3 style="margin-bottom: 0.75rem">{{ childrenTitle() }}</h3>
-          <div class="cards">
+          <div
+            class="cards"
+            cdkDropList
+            cdkDropListOrientation="mixed"
+            [cdkDropListDisabled]="a.archived"
+            (cdkDropListDropped)="reorderChildren($event)"
+          >
             @for (child of a.children; track child.id) {
-              <a class="card" [routerLink]="['/app/ambitos', child.id]" [style.--card-color]="childColor(child)">
+              <a
+                class="card"
+                cdkDrag
+                [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                [routerLink]="['/app/ambitos', child.id]"
+                [style.--card-color]="childColor(child)"
+              >
                 <span class="name"><i [class]="childIcon(child)" [style.color]="childColor(child)"></i>{{ child.name }}</span>
                 <span class="info">
                   <span>{{ child.kind || '' }}</span>
@@ -415,6 +436,16 @@ export class AreaPage {
 
   protected childIcon(child: AreaNode): string {
     return areaIconClass(child.icon);
+  }
+
+  /** Se ve al momento; si el servidor lo rechaza, el store avisa y se recarga la página. */
+  protected async reorderChildren(event: CdkDragDrop<unknown>): Promise<void> {
+    const a = this.area();
+    if (!a || event.previousIndex === event.currentIndex) return;
+    const children = [...a.children];
+    moveItemInArray(children, event.previousIndex, event.currentIndex);
+    this.area.set({ ...a, children });
+    if (!(await this.store.reorder(a.id, children.map((child) => child.id)))) this.reload();
   }
 
   protected progress(child: AreaNode): number {

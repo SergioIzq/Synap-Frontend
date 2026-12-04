@@ -165,6 +165,26 @@ export class AreasStore {
     this.setExpanded(id, false);
   }
 
+  /**
+   * Orden manual de los hijos de `parentId` (null para los ámbitos). Se aplica al momento, sin
+   * esperar al servidor ni avisar; si el servidor lo rechaza, se avisa y se recarga el árbol.
+   * Devuelve si se guardó.
+   */
+  async reorder(parentId: string | null, areaIds: string[]): Promise<boolean> {
+    const positions = new Map(areaIds.map((id, index) => [id, index]));
+    this._nodes.update((nodes) => nodes.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id)! } : node)));
+    try {
+      await firstValueFrom(this.service.reorder(parentId, areaIds));
+      return true;
+    } catch (err) {
+      if (!isHandledGlobally(err)) {
+        this.notifications.error(apiErrorMessage(err, 'No se pudo cambiar el orden.'));
+      }
+      await this.load();
+      return false;
+    }
+  }
+
   /** Tras crear, mover, completar o borrar tareas: solo cambian los contadores. */
   async refreshCounters(): Promise<void> {
     if (!this._loaded()) return;

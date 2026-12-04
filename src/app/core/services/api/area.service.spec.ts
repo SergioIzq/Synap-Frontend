@@ -58,6 +58,18 @@ describe('AreaService', () => {
     await promise;
   });
 
+  it('reorder() sends the whole order for the children of an element or for the roots', async () => {
+    const children = firstValueFrom(service.reorder('uni', ['b', 'a']));
+    const childrenReq = http.expectOne({ method: 'PUT', url: `${base}/uni/children/order` });
+    expect(childrenReq.request.body).toEqual({ areaIds: ['b', 'a'] });
+    childrenReq.flush({});
+    await children;
+
+    const roots = firstValueFrom(service.reorder(null, ['m', 'u']));
+    http.expectOne({ method: 'PUT', url: `${base}/order` }).flush({});
+    await roots;
+  });
+
   it('archive(), restore() and delete() hit their endpoints', async () => {
     const archived = firstValueFrom(service.archive('a'));
     http.expectOne({ method: 'POST', url: `${base}/a/archive` }).flush({});

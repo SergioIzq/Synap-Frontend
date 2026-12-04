@@ -14,8 +14,9 @@ import { AreasStore } from '../store/areas.store';
 type Tab = 'active' | 'archived';
 
 /**
- * «Ámbitos»: el árbol entero, que en móvil es la única forma de llegar a él (specs/ambitos «Árbol
- * lateral de ámbitos», escenario Móvil), y la vista de archivados desde la que se restauran.
+ * «Ámbitos» sin elemento seleccionado (specs/ambitos «Árbol de ámbitos»): en móvil, el árbol entero;
+ * en escritorio el árbol ya está en la columna del layout, así que aquí se invita a elegir uno. Y la
+ * vista de archivados desde la que se restauran.
  */
 @Component({
   selector: 'app-areas-page',
@@ -59,6 +60,24 @@ type Tab = 'active' | 'archived';
     }
 
     .empty { margin: 0.75rem; font-size: 0.85rem; color: var(--p-text-muted-color); }
+
+    .pick {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      color: var(--p-text-muted-color);
+      i { font-size: 1.75rem; }
+      p { margin: 0; font-size: 0.9rem; max-width: 26rem; }
+    }
+
+    .mobile-only { display: none; }
+    @media (max-width: 767px) {
+      .mobile-only { display: block; }
+      .desktop-only { display: none; }
+    }
   `],
   template: `
     <div class="head">
@@ -80,8 +99,12 @@ type Tab = 'active' | 'archived';
     }
 
     @if (tab() === 'active') {
-      <div class="panel">
+      <div class="panel mobile-only">
         <app-area-tree class="touch" />
+      </div>
+      <div class="panel pick desktop-only">
+        <i class="pi pi-sitemap"></i>
+        <p>Elige un elemento en el árbol para ver sus hijos, tareas y notas, o crea un ámbito con «+».</p>
       </div>
     } @else {
       <div class="panel">
