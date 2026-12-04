@@ -109,6 +109,18 @@ export class AreaTasksStore {
     }
   }
 
+  /** Borra una tarea desde la lista (deslizar en el móvil) y recarga la lista y los contadores. */
+  async delete(taskId: string): Promise<void> {
+    const areaId = this._areaId();
+    try {
+      await firstValueFrom(this.taskService.delete(taskId));
+      this.notifications.success('Tarea eliminada');
+      await Promise.all([areaId ? this.load(areaId) : undefined, this.areasStore.refreshCounters()]);
+    } catch (err) {
+      this.report(err, 'No se pudo eliminar la tarea.');
+    }
+  }
+
   /**
    * Cambia el estado en el sitio (el tablero mueve la tarjeta al soltarla) y lo deshace si el
    * servidor lo rechaza.

@@ -248,3 +248,192 @@ a {
   .fc-popover { background: var(--p-content-background); border-color: var(--p-content-border-color); border-radius: var(--p-border-radius, 6px); }
   .fc-popover-header { background: var(--p-content-hover-background); }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Móvil con aspecto de app nativa (specs/experiencia-movil).
+ * ───────────────────────────────────────────────────────────────────────────── */
+
+/* Diálogos como hojas inferiores (≤ 767px); MobileUxService las cierra al arrastrar la cabecera. */
+@media (max-width: 767px) {
+  .p-dialog-mask:not(.p-dialog-top):not(.p-dialog-left):not(.p-dialog-right):not(.p-dialog-topleft):not(.p-dialog-topright) {
+    align-items: flex-end !important;
+    justify-content: center !important;
+  }
+
+  .p-dialog-mask .p-dialog:not(.p-dialog-maximized) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 1rem) !important;
+    margin: 0 !important;
+    border-bottom: none;
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -8px 30px rgb(15 23 42 / 18%);
+    /* Vuelve a su sitio si se suelta sin llegar a cerrarla. */
+    transition: transform 0.2s ease-out;
+
+    > .p-dialog-header {
+      position: relative;
+      padding-top: 1.6rem;
+      touch-action: none; /* el arrastre de la cabecera cierra la hoja, no desplaza */
+
+      /* Asa: indica que se puede arrastrar hacia abajo. */
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0.55rem;
+        left: 50%;
+        width: 2.5rem;
+        height: 0.3rem;
+        border-radius: 999px;
+        background: var(--p-content-border-color);
+        transform: translateX(-50%);
+      }
+    }
+
+    > .p-dialog-content { overscroll-behavior: contain; }
+
+    /* Botones del pie a lo ancho y fáciles de pulsar. */
+    > .p-dialog-footer {
+      flex-wrap: wrap;
+      .p-button { flex: 1 1 0; min-height: 2.75rem; }
+    }
+
+    &.p-dialog-enter-active { animation: synap-sheet-in 280ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+    &.p-dialog-leave-active { animation: synap-sheet-out 200ms ease-in forwards; }
+  }
+}
+
+@keyframes synap-sheet-in { from { transform: translateY(100%); } }
+@keyframes synap-sheet-out { to { transform: translateY(100%); } }
+
+/* Pantallas táctiles: respuesta al pulsar y sin selección de texto en los controles. */
+@media (pointer: coarse) {
+  html { -webkit-tap-highlight-color: transparent; }
+
+  .p-button, .synap-pressable {
+    transition-property: transform, background-color, border-color, box-shadow, color, opacity;
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+  }
+
+  .p-button:not(:disabled):active { transform: scale(0.94); }
+  .synap-pressable:active { transform: scale(0.985); }
+
+  /* Los campos y el contenido siguen siendo seleccionables. */
+  .p-button, .p-tabs, .p-tablist, .p-selectbutton, .p-togglebutton, .p-paginator, .p-menu,
+  .p-dialog-header, .synap-pressable {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* App instalada: sin el rebote ni la recarga nativos (los sustituye el arrastrar para recargar). */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+}
+
+/* Deslizar fila para borrar (directiva swipeDelete). */
+.synap-swipe-bg {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-right: 1.25rem;
+  border-radius: var(--p-border-radius, 6px);
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #fff;
+  background: var(--p-red-400);
+  transition: background-color 120ms ease-out;
+  pointer-events: none;
+
+  i { font-size: 1.1rem; transition: transform 200ms ease-out; }
+
+  &.synap-swipe-ready {
+    background: var(--p-red-600);
+    i { transform: scale(1.25); }
+  }
+}
+
+/* Hojas propias (confirmaciones y «Más»): salen desde abajo, al alcance del pulgar. */
+.synap-sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: rgb(0 0 0 / 40%);
+  animation: synap-fade-in 0.2s ease;
+}
+
+.synap-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2501;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(32rem, 100%);
+  margin: 0 auto;
+  padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  outline: none;
+  animation: synap-sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.2s ease-out;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.synap-sheet-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: var(--p-content-background);
+}
+
+.synap-sheet-header {
+  padding: 0.9rem 1rem;
+  text-align: center;
+  touch-action: none; /* el arrastre para cerrar no desplaza la página de debajo */
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.synap-sheet-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--p-text-muted-color);
+}
+
+.synap-sheet-message {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--p-text-muted-color);
+}
+
+.synap-sheet-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  border: 0;
+  border-top: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+  color: var(--p-primary-color);
+  font: inherit;
+  font-size: 1.05rem;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:first-child { border-top: 0; }
+  &:active { background: var(--p-content-hover-background); }
+  &.synap-sheet-danger { color: var(--p-red-500); }
+  &.synap-sheet-cancel { border-top: 0; border-radius: 0.875rem; font-weight: 600; }
+}
+
+@keyframes synap-fade-in { from { opacity: 0; } }

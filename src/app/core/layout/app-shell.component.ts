@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -7,6 +7,10 @@ import { AuthStore } from '../stores/auth.store';
 import { routeAnimations } from '../animations/route.animations';
 import { SynapLogoComponent } from '../../shared/components/synap-logo.component';
 import { AreasStore } from '../../features/areas/store/areas.store';
+import { MobileUxService } from '../services/mobile-ux.service';
+import { PullToRefreshComponent } from '../../shared/components/mobile/pull-to-refresh.component';
+import { OfflineBannerComponent } from '../../shared/components/mobile/offline-banner.component';
+import { haptic } from '../utils/haptic';
 
 interface NavItem {
   path: string;
@@ -23,7 +27,7 @@ interface NavItem {
   selector: 'app-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynapLogoComponent, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule],
+  imports: [SynapLogoComponent, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, PullToRefreshComponent, OfflineBannerComponent],
   animations: [routeAnimations],
   styles: [`
     :host {
@@ -141,8 +145,44 @@ interface NavItem {
 
         i { font-size: 1.2rem; }
         &.active { color: var(--synap-mobile-nav-active); font-weight: 700; }
+        &:active { transform: scale(0.92); }
+        &:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -4px; border-radius: 0.75rem; }
+      }
+
+      /* Botones (no enlaces) de la barra: «+» y «Más». */
+      button.bottom-link {
+        border: 0;
+        padding: 0;
+        background: none;
+        font: inherit;
+        font-size: 0.7rem;
+        cursor: pointer;
+      }
+
+      .bottom-nav, .bottom-link {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        transition: color 0.12s ease-out, transform 0.12s ease-out;
+      }
+
+      .compose-btn {
+        display: grid;
+        place-items: center;
+        width: 2.9rem;
+        height: 2.9rem;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--p-primary-color);
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--p-primary-color) 40%, transparent);
+        i { font-size: 1.2rem; }
       }
     }
+
+    /* El contenido no rebota ni arrastra la página entera al llegar al borde. */
+    .content { overscroll-behavior-y: contain; }
+
+    .synap-sheet-button.active { font-weight: 700; }
   `],
   template: `
 
@@ -184,20 +224,58 @@ interface NavItem {
       </div>
     </header>
 
+    <app-offline-banner />
+    <app-pull-to-refresh />
+
     <main class="content">
       <div class="route-wrapper" [@routeAnimation]="routeKey()">
         <router-outlet />
       </div>
     </main>
 
+    <!-- Móvil: cuatro pestañas, «+» para capturar y «Más» con el resto (specs/web-experience). -->
     <nav class="bottom-nav" aria-label="Navegación principal">
-      @for (item of allNav; track item.path) {
+      @for (item of tabNav.slice(0, 2); track item.path) {
         <a class="bottom-link" [routerLink]="item.path" routerLinkActive="active">
           <i [class]="item.icon"></i>
           {{ item.label }}
         </a>
       }
+      <button type="button" class="bottom-link" aria-label="Nueva nota" (click)="compose()">
+        <span class="compose-btn"><i class="pi pi-plus"></i></span>
+      </button>
+      @for (item of tabNav.slice(2); track item.path) {
+        <a class="bottom-link" [routerLink]="item.path" routerLinkActive="active">
+          <i [class]="item.icon"></i>
+          {{ item.label }}
+        </a>
+      }
+      <button type="button" class="bottom-link" [class.active]="moreActive()" aria-haspopup="dialog"
+        [attr.aria-expanded]="moreOpen()" (click)="moreOpen.set(true)">
+        <i class="pi pi-ellipsis-h"></i>
+        Más
+      </button>
     </nav>
+
+    @if (moreOpen()) {
+      <div class="synap-sheet-mask" (click)="moreOpen.set(false)"></div>
+      <div class="synap-sheet" role="dialog" aria-modal="true" aria-label="Más secciones">
+        <div class="synap-sheet-group">
+          <div class="synap-sheet-header"><div class="synap-sheet-title">Más</div></div>
+          @for (item of moreNav; track item.path) {
+            <a class="synap-sheet-button" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
+              <i [class]="item.icon"></i>
+              {{ item.label }}
+            </a>
+          }
+          <button type="button" class="synap-sheet-button synap-sheet-danger" (click)="moreOpen.set(false); logout()">
+            <i class="pi pi-sign-out"></i>
+            Cerrar sesión
+          </button>
+        </div>
+        <button type="button" class="synap-sheet-button synap-sheet-cancel" (click)="moreOpen.set(false)">Cancelar</button>
+      </div>
+    }
   `,
 })
 export class AppShellComponent {
@@ -215,7 +293,10 @@ export class AppShellComponent {
   /** El árbol vive dentro de la sección «Ámbitos», no en el panel (ambitos-y-tareas design.md D7). */
   protected readonly areasNav: NavItem = { path: '/app/ambitos', label: 'Ámbitos', icon: 'pi pi-sitemap' };
   protected readonly sideNav: NavItem[] = [this.mainNav[0], this.areasNav, ...this.mainNav.slice(1)];
-  protected readonly allNav: NavItem[] = [...this.sideNav, this.settingsNav];
+  /** Pestañas de la barra inferior; el resto va a la hoja «Más» (movil-app-instalada design.md D6). */
+  protected readonly tabNav: NavItem[] = [this.mainNav[0], this.areasNav, this.mainNav[1]];
+  protected readonly moreNav: NavItem[] = [this.mainNav[2], this.mainNav[3], this.settingsNav];
+  protected readonly moreOpen = signal(false);
 
   /**
    * Animation state = the current path, updated on NavigationEnd (outside change detection).
@@ -230,6 +311,25 @@ export class AppShellComponent {
     ),
     { initialValue: pathOf(this.router.getCurrentNavigation()?.finalUrl?.toString() ?? this.router.url) },
   );
+
+  private readonly currentPath = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => pathOf(event.urlAfterRedirects)),
+    ),
+    { initialValue: pathOf(this.router.url) },
+  );
+  protected readonly moreActive = computed(() => this.moreNav.some((item) => this.currentPath().startsWith(item.path)));
+
+  constructor() {
+    inject(MobileUxService).start(inject(DestroyRef));
+  }
+
+  /** «+» de la barra: el mismo formulario que el atajo «n». */
+  protected compose(): void {
+    haptic('light');
+    void this.router.navigate(['/app/notes'], { queryParams: { compose: 1 } });
+  }
 
   /**
    * "n" opens the note composer from any page (specs/web-experience "Keyboard shortcut to

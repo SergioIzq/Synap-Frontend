@@ -196,7 +196,7 @@ export class CalendarStore {
     }
   }
 
-  private async refresh(): Promise<void> {
+  async refresh(): Promise<void> {
     await this.loadCalendars();
     const range = this._range();
     if (range) await this.loadEvents(range.from, range.to);

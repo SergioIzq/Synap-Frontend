@@ -19,6 +19,9 @@ import {
   todayIso,
 } from '../../../core/models';
 import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
+import { ConfirmationService } from 'primeng/api';
+import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
 
 /**
  * Las tareas de un elemento en lista o tablero (specs/tareas «Tareas en la página de elemento en
@@ -40,6 +43,7 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
     NgTemplateOutlet,
     RouterLink,
     SelectButtonModule,
+    SwipeDeleteDirective,
     ToggleSwitchModule,
   ],
   styles: [`
@@ -242,7 +246,7 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 
     <ng-template #taskRow let-task>
       @let open = expanded().has(task.id);
-      <div class="row" [class.open]="open">
+      <div class="row" [class.open]="open" swipeDelete (swipeDelete)="confirmDelete(task)">
         <div class="task" [class.done]="task.status === 'done'">
           <a class="title title-link" [routerLink]="['/app/tareas', task.id]">{{ task.title }}</a>
           <span class="meta">
@@ -297,6 +301,25 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 })
 export class AreaTasksComponent {
   protected readonly store = inject(AreaTasksStore);
+  private readonly confirmation = inject(ConfirmationService);
+
+  constructor() {
+    onPullToRefresh(() => this.store.load(this.areaId()));
+  }
+
+  /** Deslizar una tarea en el móvil: la misma confirmación que en su detalle (specs/experiencia-movil). */
+  protected confirmDelete(task: TaskSummary): void {
+    this.confirmation.confirm({
+      header: 'Eliminar tarea',
+      message: `«${task.title}» y su checklist se eliminarán definitivamente. Sus recordatorios se conservan sin enlace. ¿Continuar?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      accept: () => void this.store.delete(task.id),
+    });
+  }
 
   /** El elemento de la página: las tareas de otros (subelementos) llevan su nombre. */
   readonly areaId = input.required<string>();
