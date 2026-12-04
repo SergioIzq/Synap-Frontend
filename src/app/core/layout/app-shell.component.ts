@@ -115,15 +115,14 @@ interface NavItem {
         .brand span { font-size: 1rem; }
       }
 
-      /* --synap-viewport-gap: lo que el viewport de iOS instalado se queda corto (MobileUxService). */
       .content {
-        padding: 1rem 1rem calc(var(--synap-bottom-nav-h) + env(safe-area-inset-bottom) - var(--synap-viewport-gap, 0px) + 1.25rem);
+        padding: 1rem 1rem calc(var(--synap-bottom-nav-h) + env(safe-area-inset-bottom) + 1.25rem);
       }
 
       .bottom-nav {
         display: flex;
         position: fixed;
-        inset: auto 0 calc(-1 * var(--synap-viewport-gap, 0px)) 0;
+        inset: auto 0 0 0;
         z-index: 100;
         height: calc(var(--synap-bottom-nav-h) + env(safe-area-inset-bottom));
         padding-bottom: env(safe-area-inset-bottom);
