@@ -21,7 +21,20 @@ import { RemindersStore } from '../store/reminders.store';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ButtonModule, MessageModule, ReminderFormComponent, RouterLink, SkeletonModule],
   styles: [`
-    .page { max-width: 46rem; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+    .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; container-type: inline-size; }
+
+    /*
+     * specs/web-experience «Las páginas de escritorio aprovechan el ancho y la altura»
+     * (aprovechar-ancho-escritorio D5): con sitio, formulario a la izquierda, fijo al desplazar, y
+     * lista a la derecha; sin él, uno debajo del otro como siempre.
+     */
+    .layout { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .list { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+
+    @container (min-width: 900px) {
+      .layout { display: grid; grid-template-columns: 24rem minmax(0, 1fr); align-items: start; gap: 1.5rem; }
+      .form-col { position: sticky; top: 0; }
+    }
 
     h2 { margin: 0; font-size: 1.35rem; }
 
@@ -75,7 +88,8 @@ import { RemindersStore } from '../store/reminders.store';
         </p-message>
       }
 
-      <div class="card">
+      <div class="layout">
+      <div class="card form-col">
         <app-reminder-form
           #form
           [maxTextLength]="store.maxTextLength()"
@@ -84,11 +98,13 @@ import { RemindersStore } from '../store/reminders.store';
         />
       </div>
 
+      <div class="list">
+
       @if (store.loading() && !store.loaded()) {
         <p-skeleton height="3.5rem" />
         <p-skeleton height="3.5rem" />
       } @else if (store.reminders().length === 0) {
-        <p class="empty">No tienes recordatorios pendientes. Crea uno arriba o pídeselo al asistente.</p>
+        <p class="empty">No tienes recordatorios pendientes. Crea uno con el formulario o pídeselo al asistente.</p>
       } @else {
         <ul class="reminders">
           @for (reminder of store.reminders(); track reminder.id) {
@@ -146,6 +162,8 @@ import { RemindersStore } from '../store/reminders.store';
           }
         </ul>
       }
+      </div>
+      </div>
     </div>
   `,
 })
