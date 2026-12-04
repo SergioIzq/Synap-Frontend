@@ -1,0 +1,131 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { AreaService } from '../../../core/services/api/area.service';
+import { TaskService } from '../../../core/services/api/task.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { TaskInput, TaskStatus, TaskStatusChange, TaskSummary, groupTasksByStatus } from '../../../core/models';
+import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
+import { AreasStore } from './areas.store';
+
+export type TaskView = 'list' | 'board';
+
+const VIEW_KEY = 'tasks_view';
+
+function readView(): TaskView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+/**
+ * Avisa de cuántos recordatorios se cancelaron al completar una tarea (specs/reminders «Completar
+ * una tarea cancela sus recordatorios pendientes»). Compartido por la página de elemento y el
+ * detalle de tarea.
+ */
+export function announceStatusChange(notifications: NotificationService, change: TaskStatusChange): void {
+  if (change.status !== 'done' || change.cancelledReminders === 0) return;
+  const n = change.cancelledReminders;
+  notifications.success('Tarea hecha', n === 1 ? 'Se canceló 1 recordatorio pendiente.' : `Se cancelaron ${n} recordatorios pendientes.`);
+}
+
+/**
+ * Las tareas de la página de un elemento (specs/tareas «Tareas en la página de elemento en lista o
+ * tablero»). Se provee en la propia página: cada elemento tiene las suyas. La vista elegida se
+ * recuerda en este dispositivo para todos los elementos.
+ */
+@Injectable()
+export class AreaTasksStore {
+  private readonly areaService = inject(AreaService);
+  private readonly taskService = inject(TaskService);
+  private readonly areasStore = inject(AreasStore);
+  private readonly notifications = inject(NotificationService);
+
+  private readonly _areaId = signal<string | null>(null);
+  private readonly _tasks = signal<TaskSummary[]>([]);
+  private readonly _includeDescendants = signal(false);
+  private readonly _view = signal<TaskView>(readView());
+  private readonly _loading = signal(false);
+  private readonly _saving = signal(false);
+
+  readonly tasks = this._tasks.asReadonly();
+  readonly includeDescendants = this._includeDescendants.asReadonly();
+  readonly view = this._view.asReadonly();
+  readonly loading = this._loading.asReadonly();
+  readonly saving = this._saving.asReadonly();
+
+  readonly groups = computed(() => groupTasksByStatus(this._tasks()));
+
+  async load(areaId: string): Promise<void> {
+    if (this._areaId() !== areaId) {
+      this._tasks.set([]);
+    }
+    this._areaId.set(areaId);
+    this._loading.set(true);
+    try {
+      this._tasks.set(await firstValueFrom(this.areaService.tasks(areaId, this._includeDescendants())));
+    } catch {
+      // La página ya distingue «no existe»; aquí solo se conserva lo último cargado.
+    } finally {
+      this._loading.set(false);
+    }
+  }
+
+  setView(view: TaskView): void {
+    this._view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Sin almacenamiento la vista vale solo para esta visita.
+    }
+  }
+
+  async setIncludeDescendants(include: boolean): Promise<void> {
+    this._includeDescendants.set(include);
+    const areaId = this._areaId();
+    if (areaId) await this.load(areaId);
+  }
+
+  async create(input: TaskInput): Promise<void> {
+    const areaId = this._areaId();
+    if (!areaId) return;
+    this._saving.set(true);
+    try {
+      await firstValueFrom(this.taskService.create(areaId, input));
+      this.notifications.success('Tarea creada');
+      await Promise.all([this.load(areaId), this.areasStore.refreshCounters()]);
+    } catch (err) {
+      this.report(err, 'No se pudo crear la tarea.');
+      throw err;
+    } finally {
+      this._saving.set(false);
+    }
+  }
+
+  /**
+   * Cambia el estado en el sitio (el tablero mueve la tarjeta al soltarla) y lo deshace si el
+   * servidor lo rechaza.
+   */
+  async setStatus(taskId: string, status: TaskStatus): Promise<void> {
+    const before = this._tasks();
+    const task = before.find((t) => t.id === taskId);
+    if (!task || task.status === status) return;
+
+    this._tasks.set(before.map((t) => (t.id === taskId ? { ...t, status } : t)));
+    try {
+      const change = await firstValueFrom(this.taskService.setStatus(taskId, status));
+      announceStatusChange(this.notifications, change);
+      void this.areasStore.refreshCounters();
+    } catch (err) {
+      this._tasks.set(before);
+      this.report(err, 'No se pudo cambiar el estado.');
+    }
+  }
+
+  private report(err: unknown, fallback: string): void {
+    if (!isHandledGlobally(err)) {
+      this.notifications.error(apiErrorMessage(err, fallback));
+    }
+  }
+}

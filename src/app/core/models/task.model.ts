@@ -1,0 +1,133 @@
+import { AreaCrumb } from './area.model';
+
+/** Tareas de un elemento (specs/tareas). Estado y prioridad viajan con su nombre. */
+export type TaskStatus = 'todo' | 'inProgress' | 'done';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
+export const TASK_STATUSES: readonly TaskStatus[] = ['todo', 'inProgress', 'done'];
+export const TASK_PRIORITIES: readonly TaskPriority[] = ['high', 'medium', 'low'];
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: 'Por hacer',
+  inProgress: 'En curso',
+  done: 'Hecha',
+};
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+};
+
+export const MAX_TASK_TITLE = 200;
+export const MAX_TASK_DESCRIPTION = 10_000;
+export const MAX_CHECKLIST_ITEMS = 100;
+export const MAX_CHECKLIST_TEXT = 200;
+
+/** Una tarea en una lista: la de un elemento o la del calendario. */
+export interface TaskSummary {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  /** Día del calendario «yyyy-MM-dd», sin hora ni zona. */
+  dueDate: string | null;
+  areaId: string;
+  areaName: string;
+  /** Color efectivo del elemento (el propio o el heredado). */
+  areaColor: string | null;
+  checklistDone: number;
+  checklistTotal: number;
+  createdAt: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  position: number;
+}
+
+/** GET /api/tasks/{id}. */
+export interface TaskDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  areaId: string;
+  areaPath: AreaCrumb[];
+  checklist: ChecklistItem[];
+}
+
+/** Lo que devuelve cualquier operación de checklist: la lista entera y su progreso. */
+export interface ChecklistView {
+  items: ChecklistItem[];
+  done: number;
+  total: number;
+}
+
+export interface TaskInput {
+  title: string;
+  description?: string | null;
+  status?: TaskStatus | null;
+  priority?: TaskPriority | null;
+  dueDate?: string | null;
+}
+
+/** Respuesta de cambiar el estado o editar: cuántos recordatorios se cancelaron al completarla. */
+export interface TaskStatusChange {
+  status: TaskStatus;
+  cancelledReminders: number;
+}
+
+/** Hoy en el reloj del navegador, «yyyy-MM-dd»: «vencida» se decide con la fecha local (ambitos-y-tareas design.md). */
+export function todayIso(now: Date = new Date()): string {
+  return dateToIso(now);
+}
+
+/** Una fecha local como «yyyy-MM-dd». */
+export function dateToIso(date: Date): string {
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function isOverdue(task: { status: TaskStatus; dueDate: string | null }, today: string = todayIso()): boolean {
+  return task.status !== 'done' && !!task.dueDate && task.dueDate < today;
+}
+
+const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
+
+/** Por fecha límite (sin fecha al final) y luego por prioridad, de alta a baja; el título desempata. */
+export function compareTasks(a: TaskSummary, b: TaskSummary): number {
+  if (a.dueDate !== b.dueDate) {
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return a.dueDate < b.dueDate ? -1 : 1;
+  }
+  const byPriority = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+  return byPriority !== 0 ? byPriority : a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+}
+
+/** Las tareas agrupadas por estado, cada grupo ya ordenado. */
+export function groupTasksByStatus(tasks: readonly TaskSummary[]): Record<TaskStatus, TaskSummary[]> {
+  const groups: Record<TaskStatus, TaskSummary[]> = { todo: [], inProgress: [], done: [] };
+  for (const task of tasks) {
+    groups[task.status].push(task);
+  }
+  for (const status of TASK_STATUSES) {
+    groups[status].sort(compareTasks);
+  }
+  return groups;
+}
+
+/** «15 dic.», o con año si no es el actual. */
+export function formatDueDate(dueDate: string, today: string = todayIso()): string {
+  const date = new Date(`${dueDate}T00:00:00`);
+  const sameYear = dueDate.slice(0, 4) === today.slice(0, 4);
+  return date.toLocaleDateString('es-ES', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}

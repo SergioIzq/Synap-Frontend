@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Calendar as FullCalendar, EventClickArg } from '@fullcalendar/core';
 import esLocale from '@fullcalendar/core/locales/es';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -25,6 +25,8 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { CalendarStore } from '../store/calendar.store';
 import { CalendarEventDto, CalendarScope } from '../services/calendar.models';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
+import { TaskSummary, areaHex, isOverdue, todayIso } from '../../../core/models';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 
 const MOBILE_BREAKPOINT = 768;
 
@@ -34,7 +36,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
   selector: 'app-calendar-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule, SkeletonModule],
+  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule, SkeletonModule, ToggleSwitchModule],
   styles: [`
     :host { display: block; }
 
@@ -73,7 +75,45 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
 
     .scope { margin-left: auto; }
 
-    .cal-toggles { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .cal-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+
+    .tasks-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-right: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--p-text-color);
+      cursor: pointer;
+    }
+
+    /*
+     * Tareas: elementos de día completo con borde del color de su elemento y fondo suave, para
+     * distinguirlos de un evento; las hechas tachadas y las vencidas resaltadas (specs/tareas). Los
+     * pinta FullCalendar fuera de la plantilla, de ahí ::ng-deep.
+     */
+    :host ::ng-deep .synap-task {
+      background: color-mix(in srgb, var(--task-color, #64748b) 14%, var(--p-content-background)) !important;
+      border: 1px dashed var(--task-color, #64748b) !important;
+      border-left: 4px solid var(--task-color, #64748b) !important;
+      cursor: pointer;
+    }
+    :host ::ng-deep .synap-task .fc-event-main,
+    :host ::ng-deep .synap-task .fc-event-title,
+    :host ::ng-deep .synap-task .fc-list-event-title a { color: var(--p-text-color) !important; }
+    :host ::ng-deep .synap-task .fc-event-title::before,
+    :host ::ng-deep .synap-task .fc-list-event-title a::before { content: '☐ '; }
+    :host ::ng-deep .synap-task--done .fc-event-title,
+    :host ::ng-deep .synap-task--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.65; }
+    :host ::ng-deep .synap-task--done .fc-event-title::before,
+    :host ::ng-deep .synap-task--done .fc-list-event-title a::before { content: '☑ '; }
+    :host ::ng-deep .synap-task--overdue {
+      border-color: var(--p-red-500, #ef4444) !important;
+      background: color-mix(in srgb, var(--p-red-500, #ef4444) 14%, var(--p-content-background)) !important;
+    }
+    :host ::ng-deep .synap-task--overdue .fc-event-title,
+    :host ::ng-deep .synap-task--overdue .fc-list-event-title a { color: var(--p-red-500, #ef4444) !important; font-weight: 600; }
+    :host ::ng-deep .fc-list-event-title { overflow-wrap: anywhere; }
 
     .cal-toggle {
       display: inline-flex;
@@ -218,6 +258,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
         </div>
 
         <div class="cal-toggles">
+          <label class="tasks-switch">
+            <p-toggleswitch [ngModel]="store.showTasks()" (ngModelChange)="store.setShowTasks($event)" inputId="show-tasks" />
+            Mostrar tareas
+          </label>
           @for (cal of enabledCalendars(); track cal.id) {
             <button
               type="button"
@@ -264,6 +308,7 @@ export class CalendarViewComponent implements OnDestroy {
   private readonly calEl = viewChild<ElementRef<HTMLDivElement>>('calEl');
 
   protected readonly store = inject(CalendarStore);
+  private readonly router = inject(Router);
 
   protected fc: FullCalendar | null = null;
   private readonly fcReady = signal(false);
@@ -319,11 +364,15 @@ export class CalendarViewComponent implements OnDestroy {
       });
     });
 
+    // Dos fuentes: los eventos de los calendarios y las tareas con fecha límite (design.md D9).
     effect(() => {
       const events = this.store.visibleEvents();
+      const tasks = this.store.visibleTasks();
       if (!this.fcReady() || !this.fc) return;
+      const today = todayIso();
       this.fc.removeAllEventSources();
       this.fc.addEventSource(events.map(toFcEvent));
+      this.fc.addEventSource(tasks.map((task) => toFcTask(task, today)));
     });
   }
 
@@ -346,7 +395,18 @@ export class CalendarViewComponent implements OnDestroy {
       eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       allDayText: 'Todo el día',
       noEventsText: 'Sin eventos en estas fechas',
+      eventDidMount: (arg) => {
+        const color = arg.event.extendedProps['taskColor'] as string | undefined;
+        if (color) arg.el.style.setProperty('--task-color', color);
+      },
       eventClick: (arg: EventClickArg) => {
+        // Una tarea es de solo lectura aquí: pulsarla abre su detalle.
+        const taskId = arg.event.extendedProps['taskId'] as string | undefined;
+        if (taskId) {
+          arg.jsEvent.preventDefault();
+          void this.router.navigate(['/app/tareas', taskId]);
+          return;
+        }
         const ev = this.store.events().find((e) => e.id === arg.event.id) ?? null;
         this.selectedEvent.set(ev);
       },
@@ -416,6 +476,33 @@ export class CalendarViewComponent implements OnDestroy {
 
 function normalize(value: string): string {
   return /(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
+}
+
+/**
+ * Una tarea como elemento de día completo en su fecha límite, de solo lectura (no se arrastra ni se
+ * redimensiona) y con el color efectivo de su elemento.
+ */
+export function toFcTask(task: TaskSummary, today: string): object {
+  const color = areaHex(task.areaColor) ?? '#64748b';
+  const classNames = ['synap-task'];
+  if (task.status === 'done') classNames.push('synap-task--done');
+  else if (isOverdue(task, today)) classNames.push('synap-task--overdue');
+  return {
+    id: `task-${task.id}`,
+    title: task.title,
+    start: task.dueDate,
+    allDay: true,
+    editable: false,
+    startEditable: false,
+    durationEditable: false,
+    backgroundColor: 'transparent',
+    borderColor: color,
+    textColor: 'inherit',
+    classNames,
+    // El color viaja como variable CSS (eventDidMount) para el borde y el fondo suave.
+    extendedProps: { taskId: task.id, taskColor: color },
+    display: 'block',
+  };
 }
 
 function toFcEvent(e: CalendarEventDto): object {

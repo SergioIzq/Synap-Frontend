@@ -11,7 +11,8 @@ import { RemindersStore } from '../store/reminders.store';
 /**
  * The reminders on one note, shown on the note itself (specs/reminders "Reminders created from a
  * note"). A note can hold more than one at a time, so this lists them all and always offers to add
- * another.
+ * another. Con `taskId` en lugar de `noteId` hace lo mismo en el detalle de una tarea, proponiendo su
+ * título como texto (specs/reminders «Recordatorios creados desde una tarea»).
  */
 @Component({
   selector: 'app-note-reminders',
@@ -51,7 +52,7 @@ import { RemindersStore } from '../store/reminders.store';
       <h3>Recordatorios</h3>
 
       @if (reminders().length === 0) {
-        <p class="empty">Ninguno en esta nota.</p>
+        <p class="empty">{{ taskId() ? 'Ninguno pendiente en esta tarea.' : 'Ninguno en esta nota.' }}</p>
       } @else {
         <ul>
           @for (reminder of reminders(); track reminder.id) {
@@ -84,6 +85,7 @@ import { RemindersStore } from '../store/reminders.store';
         <app-reminder-form
           [maxTextLength]="store.maxTextLength()"
           [saving]="store.saving()"
+          [initialText]="suggestedText()"
           (saved)="create($event)"
           (cancelled)="adding.set(false)"
         />
@@ -107,7 +109,10 @@ import { RemindersStore } from '../store/reminders.store';
   `,
 })
 export class NoteRemindersComponent {
-  readonly noteId = input.required<string>();
+  readonly noteId = input<string | null>(null);
+  readonly taskId = input<string | null>(null);
+  /** Texto propuesto para uno nuevo (el título de la tarea). */
+  readonly suggestedText = input('');
 
   protected readonly store = inject(RemindersStore);
   private readonly notifications = inject(NotificationService);
@@ -118,13 +123,20 @@ export class NoteRemindersComponent {
   constructor() {
     effect(() => {
       const noteId = this.noteId();
-      void this.load(noteId);
+      const taskId = this.taskId();
+      void this.load(noteId, taskId);
     });
   }
 
-  private async load(noteId: string): Promise<void> {
+  /** Vuelve a pedir la lista, p. ej. tras completar la tarea, que cancela sus pendientes. */
+  reload(): void {
+    void this.load(this.noteId(), this.taskId());
+  }
+
+  private async load(noteId: string | null, taskId: string | null): Promise<void> {
+    if (!noteId && !taskId) return;
     try {
-      this.reminders.set(await this.store.forNote(noteId));
+      this.reminders.set(taskId ? await this.store.forTask(taskId) : await this.store.forNote(noteId!));
       // Only for the "connect Telegram" warning; the list itself is the note's own.
       if (!this.store.loaded()) {
         await this.store.refreshTelegram();
@@ -138,7 +150,8 @@ export class NoteRemindersComponent {
 
   protected async create(input: ReminderInput): Promise<void> {
     await this.run(async () => {
-      const created = await this.store.create({ ...input, noteId: this.noteId() });
+      const link = this.taskId() ? { noteId: null, taskId: this.taskId() } : { noteId: this.noteId() };
+      const created = await this.store.create({ ...input, ...link });
       // A note can hold several: the new one joins the list rather than replacing it.
       this.reminders.update((reminders) => [...reminders, created].sort((a, b) => a.dueAt.localeCompare(b.dueAt)));
       this.adding.set(false);

@@ -456,8 +456,9 @@ export class NotesListPage implements OnInit, AfterViewInit {
     // a reload or Back doesn't reopen it.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       if (params.get('compose') !== '1') return;
-      this.composer?.open();
-      void this.router.navigate([], { queryParams: { compose: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      // ?area=<id> llega desde «Nueva nota» en la página de un elemento (ambitos-y-tareas).
+      this.composer?.open(params.get('area'));
+      void this.router.navigate([], { queryParams: { compose: null, area: null }, queryParamsHandling: 'merge', replaceUrl: true });
     });
   }
 

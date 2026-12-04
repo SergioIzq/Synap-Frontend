@@ -6,6 +6,8 @@ import { ButtonModule } from 'primeng/button';
 import { AuthStore } from '../stores/auth.store';
 import { routeAnimations } from '../animations/route.animations';
 import { SynapLogoComponent } from '../../shared/components/synap-logo.component';
+import { AreaTreeComponent } from '../../features/areas/components/area-tree.component';
+import { AreasStore } from '../../features/areas/store/areas.store';
 
 interface NavItem {
   path: string;
@@ -22,7 +24,7 @@ interface NavItem {
   selector: 'app-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynapLogoComponent, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule],
+  imports: [AreaTreeComponent, SynapLogoComponent, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule],
   animations: [routeAnimations],
   styles: [`
     :host {
@@ -76,6 +78,16 @@ interface NavItem {
     }
 
     .sidebar-spacer { flex: 1; }
+
+    /* El árbol de ámbitos ocupa el hueco libre y se desplaza solo él (specs/web-experience). */
+    .sidebar-areas {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      margin: 1rem -0.25rem 0.5rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--synap-nav-hover-bg);
+    }
 
     /* ─── Mobile header + bottom nav ─── */
     .mobile-header, .bottom-nav { display: none; }
@@ -154,7 +166,9 @@ interface NavItem {
         </a>
       }
 
-      <div class="sidebar-spacer"></div>
+      <div class="sidebar-areas">
+        <app-area-tree />
+      </div>
 
       <a class="nav-link" [routerLink]="settingsNav.path" routerLinkActive="active">
         <i [class]="settingsNav.icon"></i>
@@ -197,6 +211,7 @@ interface NavItem {
 })
 export class AppShellComponent {
   private readonly authStore = inject(AuthStore);
+  private readonly areasStore = inject(AreasStore);
   private readonly router = inject(Router);
 
   protected readonly mainNav: NavItem[] = [
@@ -206,7 +221,9 @@ export class AppShellComponent {
     { path: '/app/calendar', label: 'Calendario', icon: 'pi pi-calendar' },
   ];
   protected readonly settingsNav: NavItem = { path: '/app/settings', label: 'Configuración', icon: 'pi pi-cog' };
-  protected readonly allNav: NavItem[] = [...this.mainNav, this.settingsNav];
+  /** En escritorio los ámbitos son el árbol del panel; en móvil, una entrada más (specs/ambitos). */
+  protected readonly areasNav: NavItem = { path: '/app/ambitos', label: 'Ámbitos', icon: 'pi pi-sitemap' };
+  protected readonly allNav: NavItem[] = [this.mainNav[0], this.areasNav, ...this.mainNav.slice(1), this.settingsNav];
 
   /**
    * Animation state = the current path, updated on NavigationEnd (outside change detection).
@@ -238,6 +255,8 @@ export class AppShellComponent {
   }
 
   logout(): void {
+    // El árbol es del usuario que sale: el siguiente en este dispositivo no debe verlo.
+    this.areasStore.reset();
     this.authStore.logout();
     void this.router.navigate(['/auth/login']);
   }
