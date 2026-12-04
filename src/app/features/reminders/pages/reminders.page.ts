@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
+import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -169,6 +170,10 @@ import { RemindersStore } from '../store/reminders.store';
 })
 export class RemindersPage implements OnInit {
   protected readonly store = inject(RemindersStore);
+
+  constructor() {
+    onPullToRefresh(() => this.store.load());
+  }
   private readonly confirmationService = inject(ConfirmationService);
   private readonly notifications = inject(NotificationService);
 

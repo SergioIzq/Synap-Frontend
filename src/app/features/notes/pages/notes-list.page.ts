@@ -26,6 +26,9 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
+import { ConfirmationService } from 'primeng/api';
+import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
 import {
   NOTE_STATUSES,
   NOTE_STATUS_LABELS,
@@ -127,6 +130,7 @@ const listAnimation = trigger('listAnimation', [
     NoteCardComponent,
     NoteComposerComponent,
     RouterLink,
+    SwipeDeleteDirective,
   ],
   styles: [`
     h2 { margin: 0 0 1.25rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
@@ -292,7 +296,7 @@ const listAnimation = trigger('listAnimation', [
     } @else {
       <div [@listAnimation]="notesStore.notes().length">
         @for (note of notesStore.notes(); track note.id) {
-          <app-note-card [note]="note" />
+          <app-note-card [note]="note" style="display: block" swipeDelete (swipeDelete)="confirmDelete(note.id)" />
         }
       </div>
     }
@@ -327,11 +331,28 @@ export class NotesListPage implements OnInit, AfterViewInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly confirmation = inject(ConfirmationService);
+
+  /** Deslizar una nota en el móvil: la misma confirmación que en su detalle (specs/experiencia-movil). */
+  protected confirmDelete(id: string): void {
+    this.confirmation.confirm({
+      header: 'Eliminar nota',
+      message: 'La nota se eliminará definitivamente. ¿Continuar?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      // El store ya avisa del resultado; aquí solo hay que no dejar la promesa sin capturar.
+      accept: () => void this.notesStore.delete(id).catch(() => undefined),
+    });
+  }
 
   /** Fewer page links on phones so the controls fit at 360px. */
   protected readonly narrow = signal(false);
 
   constructor() {
+    onPullToRefresh(() => this.notesStore.refresh());
     // The URL drives the list, but the store can settle on another page than the one asked
     // for (a page past the last one, a deleted note, a new note on page 1): mirror that back
     // without adding a history entry.

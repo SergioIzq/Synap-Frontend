@@ -23,6 +23,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (error.status === 401 && !req.url.includes('/auth/login') && !req.url.includes('/auth/register')) {
         authStore.logout();
         router.navigate(['/auth/login']);
+      } else if (error.status === 0 && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        // Sin red: ya lo dice el banner «Sin conexión» (specs/experiencia-movil), no un aviso por petición.
       } else if (error.status === 0) {
         notifications.error('Sin conexión con el servidor', 'Comprueba tu conexión e inténtalo de nuevo.');
       } else if (isNonApiResponse(error)) {
