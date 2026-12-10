@@ -77,6 +77,8 @@ export interface TaskInput {
   status?: TaskStatus | null;
   priority?: TaskPriority | null;
   dueDate?: string | null;
+  /** Checklist inicial al crear (crear-tarea-con-checklist D2): textos ya recortados y sin vacíos. */
+  checklist?: string[];
 }
 
 /** Respuesta de cambiar el estado o editar: cuántos recordatorios se cancelaron al completarla. */
