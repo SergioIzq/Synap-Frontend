@@ -3,12 +3,9 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import {
-  MAX_TASK_TITLE,
   TASK_PRIORITY_LABELS,
   TASK_STATUSES,
   TASK_STATUS_LABELS,
@@ -22,6 +19,7 @@ import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 import { ConfirmationService } from 'primeng/api';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
+import { TaskQuickCreateComponent } from './task-quick-create.component';
 
 /**
  * Las tareas de un elemento en lista o tablero (specs/tareas «Tareas en la página de elemento en
@@ -34,16 +32,15 @@ import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.di
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ButtonModule,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
     FormsModule,
-    InputTextModule,
     NgTemplateOutlet,
     RouterLink,
     SelectButtonModule,
     SwipeDeleteDirective,
+    TaskQuickCreateComponent,
     ToggleSwitchModule,
   ],
   styles: [`
@@ -61,8 +58,6 @@ import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.di
 
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
     .switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
-
-    .add { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; input { flex: 1; min-width: 0; } }
 
     .group h4 {
       display: flex;
@@ -190,10 +185,7 @@ import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.di
     </div>
 
     @if (canAdd()) {
-      <form class="add" (submit)="$event.preventDefault(); add()">
-        <input pInputText [value]="newTitle()" (input)="newTitle.set($any($event.target).value)" [attr.maxlength]="maxTitle" placeholder="Nueva tarea…" aria-label="Nueva tarea" />
-        <p-button type="submit" icon="pi pi-plus" label="Añadir" [disabled]="!newTitle().trim()" [loading]="store.saving()" />
-      </form>
+      <app-task-quick-create />
     }
 
     @if (store.tasks().length === 0 && !store.loading()) {
@@ -326,7 +318,6 @@ export class AreaTasksComponent {
   /** En un elemento archivado no se crean tareas. */
   readonly canAdd = input(true);
 
-  protected readonly maxTitle = MAX_TASK_TITLE;
   protected readonly statuses = TASK_STATUSES;
   protected readonly listStatuses = TASK_STATUSES;
   protected readonly views: { label: string; value: TaskView }[] = [
@@ -334,22 +325,10 @@ export class AreaTasksComponent {
     { label: 'Tablero', value: 'board' },
   ];
 
-  protected readonly newTitle = signal('');
   protected readonly showDone = signal(false);
   /** Tareas de la lista con la checklist desplegada. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   private readonly today = computed(() => todayIso());
-
-  protected async add(): Promise<void> {
-    const title = this.newTitle().trim();
-    if (!title) return;
-    try {
-      await this.store.create({ title });
-      this.newTitle.set('');
-    } catch {
-      // El store ya avisó; se conserva el título escrito.
-    }
-  }
 
   protected toggleChecklist(taskId: string): void {
     const next = new Set(this.expanded());
