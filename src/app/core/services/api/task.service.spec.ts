@@ -37,6 +37,14 @@ describe('TaskService', () => {
     expect(await promise).toBe('t1');
   });
 
+  it('create() sends the initial checklist in the body (crear-tarea-con-checklist 2.1)', async () => {
+    const promise = firstValueFrom(service.create('a1', { title: 'Preparar viaje', priority: 'high', checklist: ['reservar hotel', 'sacar billetes'] }));
+    const req = http.expectOne({ method: 'POST', url: base });
+    expect(req.request.body).toEqual({ areaId: 'a1', title: 'Preparar viaje', priority: 'high', checklist: ['reservar hotel', 'sacar billetes'] });
+    req.flush({ value: 't1' });
+    expect(await promise).toBe('t1');
+  });
+
   it('setStatus() patches only the status and returns the cancelled reminders', async () => {
     const promise = firstValueFrom(service.setStatus('t1', 'done'));
     const req = http.expectOne({ method: 'PATCH', url: `${base}/t1/status` });

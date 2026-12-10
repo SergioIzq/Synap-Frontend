@@ -108,6 +108,25 @@ describe('AreaTasksStore', () => {
     expect(notifications.error).toHaveBeenCalled();
   });
 
+  it('creates a task with its checklist and reloads the list (crear-tarea-con-checklist 2.1)', async () => {
+    await store.load('web');
+    taskService.create.mockReturnValue(of('t1'));
+    const input = { title: 'Preparar viaje', priority: 'high' as const, checklist: ['reservar hotel', 'sacar billetes'] };
+
+    await store.create(input);
+
+    expect(taskService.create).toHaveBeenCalledWith('web', input);
+    expect(areaService.tasks).toHaveBeenCalledTimes(2);
+  });
+
+  it('rethrows when creating fails so the form keeps what was typed', async () => {
+    await store.load('web');
+    taskService.create.mockReturnValue(throwError(() => new Error('nope')));
+
+    await expect(store.create({ title: 'X', checklist: ['a'] })).rejects.toThrow('nope');
+    expect(notifications.error).toHaveBeenCalled();
+  });
+
   describe('checklist en la lista (tarea 2.13)', () => {
     const items = [
       { id: 'i1', text: 'Uno', done: false, position: 0 },
