@@ -284,7 +284,9 @@ export class AppShellComponent {
   private readonly areasStore = inject(AreasStore);
   private readonly router = inject(Router);
 
+  /** «Hoy» va primero: es la página de inicio (vista-hoy design.md D8). */
   protected readonly mainNav: NavItem[] = [
+    { path: '/app/hoy', label: 'Hoy', icon: 'pi pi-sun' },
     { path: '/app/notes', label: 'Notas', icon: 'pi pi-book' },
     { path: '/app/assistant', label: 'Asistente', icon: 'pi pi-comments' },
     { path: '/app/reminders', label: 'Recordatorios', icon: 'pi pi-bell' },
@@ -293,10 +295,14 @@ export class AppShellComponent {
   protected readonly settingsNav: NavItem = { path: '/app/settings', label: 'Configuración', icon: 'pi pi-cog' };
   /** El árbol vive dentro de la sección «Ámbitos», no en el panel (ambitos-y-tareas design.md D7). */
   protected readonly areasNav: NavItem = { path: '/app/ambitos', label: 'Ámbitos', icon: 'pi pi-sitemap' };
-  protected readonly sideNav: NavItem[] = [this.mainNav[0], this.areasNav, ...this.mainNav.slice(1)];
-  /** Pestañas de la barra inferior; el resto va a la hoja «Más» (movil-app-instalada design.md D6). */
-  protected readonly tabNav: NavItem[] = [this.mainNav[0], this.areasNav, this.mainNav[1]];
-  protected readonly moreNav: NavItem[] = [this.mainNav[2], this.mainNav[3], this.settingsNav];
+  /** Hoy · Notas · Ámbitos · Asistente · Recordatorios · Calendario. */
+  protected readonly sideNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, ...this.mainNav.slice(2)];
+  /**
+   * Pestañas de la barra inferior: Hoy · Notas · Ámbitos · Asistente, con el «+» tras las dos
+   * primeras; el resto va a la hoja «Más» (movil-app-instalada D6, vista-hoy D8).
+   */
+  protected readonly tabNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, this.mainNav[2]];
+  protected readonly moreNav: NavItem[] = [this.mainNav[3], this.mainNav[4], this.settingsNav];
   protected readonly moreOpen = signal(false);
 
   /**

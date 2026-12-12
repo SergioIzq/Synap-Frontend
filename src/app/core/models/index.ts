@@ -6,3 +6,4 @@ export * from './memory.model';
 export * from './reminder.model';
 export * from './area.model';
 export * from './task.model';
+export * from './today.model';

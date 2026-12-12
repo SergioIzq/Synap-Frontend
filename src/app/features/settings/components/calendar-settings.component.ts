@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -13,6 +14,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { SettingsStore } from '../store/settings.store';
 import { CalendarStore } from '../../calendar/store/calendar.store';
 import { CalendarDto } from '../../calendar/services/calendar.models';
+import { AreasStore } from '../../areas/store/areas.store';
 
 /**
  * Settings > Calendario: connecting the CalDAV calendar Synap reads (specs/calendar-integration
@@ -24,7 +26,7 @@ import { CalendarDto } from '../../calendar/services/calendar.models';
   selector: 'app-calendar-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, MessageModule, PasswordModule, SkeletonModule, TagModule, SelectModule],
+  imports: [FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, MessageModule, PasswordModule, SkeletonModule, TagModule, SelectModule, RouterLink],
   styles: [`
     .status { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
     .intro { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--p-text-muted-color); }
@@ -83,9 +85,10 @@ import { CalendarDto } from '../../calendar/services/calendar.models';
                 <span class="cal-dot" [style.background]="cal.color"></span>
                 <span class="cal-name">{{ cal.name }}</span>
                 <p-select
-                  [options]="scopeOptions"
-                  [ngModel]="cal.scope"
-                  (ngModelChange)="patchScope(cal, $event)"
+                  [options]="areaOptions()"
+                  [ngModel]="cal.areaId ?? ''"
+                  (ngModelChange)="patchArea(cal, $event)"
+                  ariaLabel="Ámbito del calendario"
                   optionLabel="label"
                   optionValue="value"
                   size="small"
@@ -103,6 +106,11 @@ import { CalendarDto } from '../../calendar/services/calendar.models';
               </div>
             }
           </div>
+          @if (areas.loaded() && !areas.roots().length) {
+            <p class="intro">
+              Aún no tienes ámbitos. <a routerLink="/app/ambitos">Crea uno en Ámbitos</a> para ligarle un calendario.
+            </p>
+          }
         }
 
         <!-- Sincronización -->
@@ -192,10 +200,13 @@ export class CalendarSettingsComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly scopeOptions = [
-    { label: 'Personal', value: 'personal' },
-    { label: 'Trabajo', value: 'work' },
-  ];
+  protected readonly areas = inject(AreasStore);
+
+  /** «Sin ámbito» y cada ámbito no archivado (specs/user-settings «Clasificar un calendario»). */
+  protected readonly areaOptions = computed(() => [
+    { label: 'Sin ámbito', value: '' },
+    ...this.areas.roots().map((root) => ({ label: root.name, value: root.id })),
+  ]);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     serverUrl: ['', [Validators.required]],
@@ -205,7 +216,7 @@ export class CalendarSettingsComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      await Promise.all([this.store.loadCalendar(), this.calStore.loadCalendars()]);
+      await Promise.all([this.store.loadCalendar(), this.calStore.loadCalendars(), this.areas.ensureLoaded()]);
     } catch {
       this.error.set('No se pudo consultar el estado de tu calendario.');
     } finally {
@@ -244,8 +255,9 @@ export class CalendarSettingsComponent implements OnInit {
     });
   }
 
-  protected async patchScope(cal: CalendarDto, scope: 'personal' | 'work'): Promise<void> {
-    await this.run(() => this.calStore.patchCalendar(cal.id, { scope }));
+  /** Una cadena vacía deja el calendario sin ámbito. */
+  protected async patchArea(cal: CalendarDto, areaId: string | null): Promise<void> {
+    await this.run(() => this.calStore.patchCalendar(cal.id, { areaId: areaId ?? '' }));
   }
 
   protected toggleEnabled(cal: CalendarDto): void {

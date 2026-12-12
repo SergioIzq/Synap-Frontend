@@ -7,6 +7,7 @@ import { ConfirmationService } from 'primeng/api';
 import { SettingsService } from '../../../core/services/api/settings.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CalendarStore } from '../../calendar/store/calendar.store';
+import { AreasStore } from '../../areas/store/areas.store';
 import { CalendarSettingsComponent } from './calendar-settings.component';
 
 const NO_CALENDAR = { connection: null };
@@ -71,6 +72,10 @@ describe('CalendarSettingsComponent', () => {
         {
           provide: CalendarStore,
           useValue: { calendars: signal([]), syncing: signal(false), loadCalendars: vi.fn().mockResolvedValue(undefined) },
+        },
+        {
+          provide: AreasStore,
+          useValue: { loaded: signal(true), roots: signal([]), ensureLoaded: vi.fn().mockResolvedValue(undefined) },
         },
       ],
     });

@@ -2,7 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { CalendarService } from '../services/calendar.service';
-import { CalendarDto, CalendarEventDto, CalendarScope } from '../services/calendar.models';
+import { ALL_AREAS, CalendarAreaFilter, CalendarDto, CalendarEventDto } from '../services/calendar.models';
+import { AreasStore } from '../../areas/store/areas.store';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
 import { TaskService } from '../../../core/services/api/task.service';
 import { TaskSummary, dateToIso } from '../../../core/models';
@@ -11,19 +12,18 @@ import { TaskSummary, dateToIso } from '../../../core/models';
 const SYNC_POLL_MS = 3000;
 const SYNC_POLL_ATTEMPTS = 6;
 
-const SCOPE_KEY = 'calendar_scope';
+/** Antes guardaba «personal»/«work»; un valor que no es un ámbito vivo se trata como «Todos». */
+const AREA_KEY = 'calendar_area';
 const HIDDEN_KEY = 'calendar_hidden';
 const SHOW_TASKS_KEY = 'calendar_show_tasks';
 const MAX_TASK_DAYS = 62;
 
-function readLocalScope(): CalendarScope {
+function readLocalArea(): CalendarAreaFilter {
   try {
-    const v = localStorage.getItem(SCOPE_KEY);
-    if (v === 'personal' || v === 'work' || v === 'all') return v;
+    return localStorage.getItem(AREA_KEY) || ALL_AREAS;
   } catch {
-    // ignore
+    return ALL_AREAS;
   }
-  return 'all';
 }
 
 function readHiddenCalendars(): Set<string> {
@@ -60,8 +60,8 @@ export function taskDayRange(from: Date, to: Date): { from: string; to: string }
   return { from: dateToIso(from), to: dateToIso(last < max ? last : max) };
 }
 
-function saveLocalScope(scope: CalendarScope): void {
-  try { localStorage.setItem(SCOPE_KEY, scope); } catch { /* ignore */ }
+function saveLocalArea(area: CalendarAreaFilter): void {
+  try { localStorage.setItem(AREA_KEY, area); } catch { /* ignore */ }
 }
 
 function saveHiddenCalendars(hidden: Set<string>): void {
@@ -77,6 +77,7 @@ export interface VisibleRange {
 export class CalendarStore {
   private readonly service = inject(CalendarService);
   private readonly taskService = inject(TaskService);
+  private readonly areas = inject(AreasStore);
 
   private readonly _calendars = signal<CalendarDto[]>([]);
   private readonly _events = signal<CalendarEventDto[]>([]);
@@ -85,7 +86,7 @@ export class CalendarStore {
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _syncError = signal<string | null>(null);
-  private readonly _scope = signal<CalendarScope>(readLocalScope());
+  private readonly _area = signal<CalendarAreaFilter>(readLocalArea());
   private readonly _hiddenCalendars = signal<Set<string>>(readHiddenCalendars());
   /** Tareas con fecha límite del rango visible (specs/tareas «Tareas con fecha límite en la vista Calendario»). */
   private readonly _tasks = signal<TaskSummary[]>([]);
@@ -98,13 +99,28 @@ export class CalendarStore {
   readonly loading = this._loading.asReadonly();
   readonly error = this._error.asReadonly();
   readonly syncError = this._syncError.asReadonly();
-  readonly scope = this._scope.asReadonly();
+  /**
+   * El ámbito elegido en la vista, recordado en este dispositivo (specs/calendar-integration
+   * «Selector de ámbito»). Si el recordado ya no existe o está archivado, es «Todos».
+   */
+  readonly area = computed<CalendarAreaFilter>(() => {
+    const chosen = this._area();
+    // Hasta tener el árbol no se sabe si sigue vivo: se respeta lo recordado.
+    if (chosen === ALL_AREAS || !this.areas.loaded()) return chosen;
+    return this.areas.roots().some((root) => root.id === chosen) ? chosen : ALL_AREAS;
+  });
   readonly hiddenCalendars = this._hiddenCalendars.asReadonly();
   readonly tasks = this._tasks.asReadonly();
   readonly showTasks = this._showTasks.asReadonly();
 
-  /** Las tareas no pasan por el selector Personal · Trabajo: solo por «Mostrar tareas» (design.md D9). */
-  readonly visibleTasks = computed(() => (this._showTasks() ? this._tasks() : []));
+  /** Las tareas pasan por «Mostrar tareas» y por el ámbito: el de su elemento raíz. */
+  readonly visibleTasks = computed(() => {
+    if (!this._showTasks()) return [];
+    const area = this.area();
+    return area === ALL_AREAS
+      ? this._tasks()
+      : this._tasks().filter((task) => this.areas.rootIdOf(task.areaId) === area);
+  });
 
   private readonly _syncWait = signal(0);
   private waitTimer: ReturnType<typeof setInterval> | null = null;
@@ -115,10 +131,10 @@ export class CalendarStore {
 
   readonly visibleEvents = computed(() => {
     const hidden = this._hiddenCalendars();
-    const scope = this._scope();
+    const area = this.area();
+    // «Todos» incluye los calendarios sin ámbito; un ámbito, solo los ligados a él.
     return this._events().filter(
-      (e) =>
-        !hidden.has(e.calendarId) && (scope === 'all' || e.scope === scope),
+      (e) => !hidden.has(e.calendarId) && (area === ALL_AREAS || e.areaId === area),
     );
   });
 
@@ -164,15 +180,25 @@ export class CalendarStore {
     saveShowTasks(show);
   }
 
-  async patchCalendar(id: string, patch: { scope?: 'personal' | 'work'; color?: string; enabled?: boolean }): Promise<void> {
+  /** `areaId` vacío deja el calendario sin ámbito. */
+  async patchCalendar(id: string, patch: { areaId?: string; color?: string; enabled?: boolean }): Promise<void> {
     await firstValueFrom(this.service.patchCalendar(id, patch));
+    const { areaId, ...rest } = patch;
     this._calendars.update((cals) =>
       cals.map((c) =>
         c.id === id
-          ? { ...c, ...patch, color: patch.color ?? c.color }
+          ? {
+              ...c,
+              ...rest,
+              color: patch.color ?? c.color,
+              areaId: areaId === undefined ? c.areaId : areaId || null,
+            }
           : c,
       ),
     );
+    // Los eventos llevan el ámbito de su calendario: se releen para que el filtro lo vea.
+    const range = this._range();
+    if (areaId !== undefined && range) await this.loadCalendarEvents(range.from, range.to);
   }
 
   async requestSync(): Promise<void> {
@@ -226,9 +252,9 @@ export class CalendarStore {
     }, 1000);
   }
 
-  setScope(scope: CalendarScope): void {
-    this._scope.set(scope);
-    saveLocalScope(scope);
+  setArea(area: CalendarAreaFilter): void {
+    this._area.set(area);
+    saveLocalArea(area);
   }
 
   toggleCalendarVisibility(id: string): void {
