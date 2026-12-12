@@ -1,0 +1,129 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+import { TODAY_AREA_KEY, TodayStore } from './today.store';
+import { TodayService } from '../../../core/services/api/today.service';
+import { TaskService } from '../../../core/services/api/task.service';
+import { TodayView, nextDayIso } from '../../../core/models';
+
+const emptySection = { items: [], total: 0 };
+
+const view = (over: Partial<TodayView> = {}): TodayView => ({
+  date: '2026-12-13',
+  areaId: null,
+  overdue: emptySection,
+  events: emptySection,
+  calendar: null,
+  dueToday: emptySection,
+  inProgress: emptySection,
+  reminders: emptySection,
+  resurfacedNote: null,
+  ...over,
+});
+
+describe('TodayStore', () => {
+  let store: TodayStore;
+  let service: { get: ReturnType<typeof vi.fn> };
+  let tasks: { setStatus: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+
+  function create(): TodayStore {
+    TestBed.configureTestingModule({
+      providers: [
+        TodayStore,
+        { provide: TodayService, useValue: service },
+        { provide: TaskService, useValue: tasks },
+      ],
+    });
+    return TestBed.inject(TodayStore);
+  }
+
+  beforeEach(() => {
+    localStorage.removeItem(TODAY_AREA_KEY);
+    service = { get: vi.fn(() => of(view())) };
+    tasks = { setStatus: vi.fn(() => of({ status: 'done', cancelledReminders: 1 })), get: vi.fn(), update: vi.fn() };
+  });
+
+  it('carga «Hoy» sin filtro y detecta el día vacío', async () => {
+    store = create();
+    await store.load();
+
+    expect(service.get).toHaveBeenCalledWith(null);
+    expect(store.empty()).toBe(true);
+  });
+
+  /** specs/vista-hoy «Filtro recordado». */
+  it('envía el ámbito elegido y lo recuerda en este dispositivo', async () => {
+    store = create();
+    await store.setArea('uni');
+
+    expect(service.get).toHaveBeenLastCalledWith('uni');
+    expect(localStorage.getItem(TODAY_AREA_KEY)).toBe('uni');
+
+    TestBed.resetTestingModule();
+    const reloaded = create();
+    await reloaded.load();
+    expect(service.get).toHaveBeenLastCalledWith('uni');
+  });
+
+  it('volver a «Todos» olvida el ámbito', async () => {
+    localStorage.setItem(TODAY_AREA_KEY, 'uni');
+    store = create();
+    await store.setArea(null);
+
+    expect(localStorage.getItem(TODAY_AREA_KEY)).toBeNull();
+    expect(service.get).toHaveBeenLastCalledWith(null);
+  });
+
+  it('un ámbito recordado que ya no existe vuelve a «Todos»', async () => {
+    localStorage.setItem(TODAY_AREA_KEY, 'borrado');
+    service.get.mockImplementation((area: string | null) =>
+      area ? throwError(() => new HttpErrorResponse({ status: 404 })) : of(view()),
+    );
+    store = create();
+    await store.load();
+
+    expect(store.area()).toBeNull();
+    expect(store.error()).toBeNull();
+    expect(store.view()).not.toBeNull();
+  });
+
+  /** specs/vista-hoy «Completar desde Hoy». */
+  it('completar cambia el estado y recarga la vista', async () => {
+    store = create();
+    await store.load();
+    await store.complete('task-1');
+
+    expect(tasks.setStatus).toHaveBeenCalledWith('task-1', 'done');
+    expect(service.get).toHaveBeenCalledTimes(2);
+    expect(store.busy().size).toBe(0);
+  });
+
+  /** specs/vista-hoy «Para mañana». */
+  it('«Para mañana» guarda la tarea con la fecha del día siguiente sin perder la descripción', async () => {
+    tasks.get.mockReturnValue(of({ id: 'task-1', title: 'Entregar', description: 'Detalle', status: 'todo', priority: 'high', dueDate: '2026-12-10' }));
+    tasks.update.mockReturnValue(of({ status: 'todo', cancelledReminders: 0 }));
+    store = create();
+    await store.load();
+    await store.postpone('task-1');
+
+    expect(tasks.update).toHaveBeenCalledWith('task-1', {
+      title: 'Entregar', description: 'Detalle', status: 'todo', priority: 'high', dueDate: '2026-12-14',
+    });
+    expect(service.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('una acción que falla deja el error y libera la tarea', async () => {
+    tasks.setStatus.mockReturnValue(throwError(() => new Error('network')));
+    store = create();
+    await store.load();
+    await store.complete('task-1');
+
+    expect(store.error()).toBe('No se pudo completar la tarea.');
+    expect(store.busy().size).toBe(0);
+  });
+
+  it('nextDayIso cruza meses y años', () => {
+    expect(nextDayIso('2026-12-31')).toBe('2027-01-01');
+    expect(nextDayIso('2027-02-28')).toBe('2027-03-01');
+  });
+});

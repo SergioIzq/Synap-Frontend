@@ -13,7 +13,8 @@ import {
   CalendarEventDto,
   CalendarEventsResponse,
   CalendarListResponse,
-  CalendarScope,
+  ALL_AREAS,
+  CalendarAreaFilter,
   PatchCalendarRequest,
 } from './calendar.models';
 
@@ -32,12 +33,12 @@ export class CalendarService {
     return this.http.patch<void>(`${this.base}/calendars/${id}`, body);
   }
 
-  listEvents(from: Date, to: Date, scope?: CalendarScope): Observable<ApiResult<CalendarEventsResponse>> {
+  listEvents(from: Date, to: Date, area?: CalendarAreaFilter): Observable<ApiResult<CalendarEventsResponse>> {
     const params: Record<string, string> = {
       from: from.toISOString(),
       to: to.toISOString(),
     };
-    if (scope && scope !== 'all') params['scope'] = scope;
+    if (area && area !== ALL_AREAS) params['areaId'] = area;
     return this.http.get<ApiResult<ApiCalendarEventsResponse>>(`${this.base}/events`, { params }).pipe(
       map((res) => mapValue(res, (v) => ({ events: (v.events ?? []).map(toEvent) }))),
     );
@@ -57,7 +58,7 @@ function toCalendar(c: ApiCalendarSummary): CalendarDto {
     id: c.id,
     name: c.name,
     color: c.effectiveColor || c.color || '#6366f1',
-    scope: c.scope,
+    areaId: c.areaId ?? null,
     enabled: c.enabled,
     lastSyncedAt: c.lastSyncedAt,
     lastSyncError: c.lastSyncError,
@@ -80,6 +81,7 @@ function toEvent(e: ApiCalendarEvent, index: number): CalendarEventDto {
     description: e.description,
     recurring: e.isRecurring,
     color: e.color,
-    scope: e.scope,
+    areaId: e.areaId ?? null,
+    areaName: e.areaName ?? null,
   };
 }

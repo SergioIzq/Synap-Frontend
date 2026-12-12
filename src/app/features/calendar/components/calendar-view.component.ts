@@ -20,10 +20,12 @@ import listPlugin from '@fullcalendar/list';
 import luxon3Plugin from '@fullcalendar/luxon3';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { CalendarStore } from '../store/calendar.store';
-import { CalendarEventDto, CalendarScope } from '../services/calendar.models';
+import { ALL_AREAS, CalendarAreaFilter, CalendarEventDto } from '../services/calendar.models';
+import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
 import { TaskSummary, areaHex, isOverdue, todayIso } from '../../../core/models';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
@@ -36,7 +38,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
   selector: 'app-calendar-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule, SkeletonModule, ToggleSwitchModule],
+  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectModule, SelectButtonModule, SkeletonModule, ToggleSwitchModule],
   styles: [`
     :host { display: block; }
 
@@ -244,16 +246,15 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             aria-label="Vista"
           />
 
-          <p-selectbutton
+          <p-select
             class="scope"
-            [options]="scopeOptions"
+            [options]="areaOptions()"
             optionLabel="label"
             optionValue="value"
-            [allowEmpty]="false"
             size="small"
-            [ngModel]="store.scope()"
-            (ngModelChange)="setScope($event)"
-            aria-label="Ámbito"
+            [ngModel]="store.area()"
+            (ngModelChange)="setArea($event)"
+            ariaLabel="Ámbito"
           />
         </div>
 
@@ -294,7 +295,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
           }
           <p class="meta">
             <span class="cal-dot" [style.background]="calendarColor(ev.calendarId)" [style.border-color]="calendarColor(ev.calendarId)"></span>
-            {{ calendarName(ev.calendarId) }} · {{ ev.scope === 'work' ? 'Trabajo' : 'Personal' }}
+            {{ calendarName(ev.calendarId) }}@if (ev.areaName) { · {{ ev.areaName }} }
           </p>
           @if (ev.description) {
             <p class="desc">{{ ev.description }}</p>
@@ -328,11 +329,13 @@ export class CalendarViewComponent implements OnDestroy {
     { label: 'Agenda', value: 'listWeek' },
   ];
 
-  protected readonly scopeOptions: { label: string; value: CalendarScope }[] = [
-    { label: 'Todo', value: 'all' },
-    { label: 'Personal', value: 'personal' },
-    { label: 'Trabajo', value: 'work' },
-  ];
+  private readonly areas = inject(AreasStore);
+
+  /** «Todos» y cada ámbito no archivado (specs/calendar-integration «Selector de ámbito»). */
+  protected readonly areaOptions = computed<{ label: string; value: CalendarAreaFilter }[]>(() => [
+    { label: 'Todos', value: ALL_AREAS },
+    ...this.areas.roots().map((root) => ({ label: root.name, value: root.id })),
+  ]);
 
   protected readonly enabledCalendars = computed(() => this.store.calendars().filter((c) => c.enabled !== false));
 
@@ -352,6 +355,8 @@ export class CalendarViewComponent implements OnDestroy {
   });
 
   constructor() {
+    void this.areas.ensureLoaded();
+
     // El contenedor solo existe cuando ya hay calendarios: se crea FullCalendar en cuanto aparece.
     effect(() => {
       const el = this.calEl();
@@ -442,8 +447,8 @@ export class CalendarViewComponent implements OnDestroy {
     this.fc?.changeView(view);
   }
 
-  protected setScope(scope: CalendarScope): void {
-    this.store.setScope(scope);
+  protected setArea(area: CalendarAreaFilter): void {
+    this.store.setArea(area);
   }
 
   protected async sync(): Promise<void> {

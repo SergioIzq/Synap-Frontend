@@ -6,9 +6,17 @@ import { TaskSummary } from '../../../core/models';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
+import { AreasStore } from '../../areas/store/areas.store';
+
+const areasStub = {
+  loaded: signal(true).asReadonly(),
+  roots: signal([{ id: 'work', name: 'Trabajo' }]).asReadonly(),
+  rootIdOf: (id: string) => id,
+  ensureLoaded: vi.fn().mockResolvedValue(undefined),
+};
 
 const calendarStub = (): CalendarDto => ({
-  id: 'cal-1', name: 'Personal', color: '#3b82f6', scope: 'personal', enabled: true, lastSyncedAt: null,
+  id: 'cal-1', name: 'Personal', color: '#3b82f6', areaId: null, enabled: true, lastSyncedAt: null,
 });
 
 function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
@@ -16,7 +24,7 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
     loadCalendars: vi.fn().mockResolvedValue(undefined),
     loadEvents: vi.fn().mockResolvedValue(undefined),
     requestSync: vi.fn().mockResolvedValue(undefined),
-    setScope: vi.fn(),
+    setArea: vi.fn(),
     toggleCalendarVisibility: vi.fn(),
     setShowTasks: vi.fn(),
     reset: vi.fn(),
@@ -26,7 +34,7 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
     visibleTasks: computed(() => [] as TaskSummary[]),
     showTasks: signal(true).asReadonly(),
     hasCalendar: computed(() => cals.length > 0),
-    scope: signal<'all' | 'personal' | 'work'>('all').asReadonly(),
+    area: signal('all').asReadonly(),
     hiddenCalendars: signal(new Set<string>()).asReadonly(),
     syncing: signal(false).asReadonly(),
     syncWait: signal(0).asReadonly(),
@@ -40,7 +48,7 @@ describe('CalendarViewComponent', () => {
   it('shows no-calendar message when user has no calendars', async () => {
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: makeStoreSpy([]) }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: makeStoreSpy([]) }, { provide: AreasStore, useValue: areasStub }],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     fixture.detectChanges();
@@ -55,7 +63,7 @@ describe('CalendarViewComponent', () => {
     const spy = makeStoreSpy([calendarStub()]);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     // Avoid FullCalendar DOM rendering in unit tests (needs a real DOM)
@@ -68,11 +76,11 @@ describe('CalendarViewComponent', () => {
   });
 
   it('shows calendar toggles for each calendar', async () => {
-    const twoCalendars = [calendarStub(), { ...calendarStub(), id: 'cal-2', name: 'Trabajo', scope: 'work' as const }];
+    const twoCalendars = [calendarStub(), { ...calendarStub(), id: 'cal-2', name: 'Trabajo', areaId: 'work' }];
     const spy = makeStoreSpy(twoCalendars);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
@@ -88,7 +96,7 @@ describe('CalendarViewComponent', () => {
     const spy = makeStoreSpy([calendarStub()]);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);

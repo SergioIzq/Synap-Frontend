@@ -13,6 +13,11 @@ export const routes: Routes = [
       import('./core/layout/app-shell.component').then((m) => m.AppShellComponent),
     children: [
       {
+        // La página de inicio (specs/vista-hoy «Página Hoy como inicio»).
+        path: 'hoy',
+        loadComponent: () => import('./features/today/pages/today.page').then((m) => m.TodayPage),
+      },
+      {
         path: 'notes',
         loadChildren: () => import('./features/notes/notes.routes').then((m) => m.NOTES_ROUTES),
       },
@@ -49,7 +54,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'notes',
+        redirectTo: 'hoy',
       },
     ],
   },

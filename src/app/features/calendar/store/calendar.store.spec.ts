@@ -5,6 +5,8 @@ import { CalendarService } from '../services/calendar.service';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
 import { TaskService } from '../../../core/services/api/task.service';
 import { TaskSummary } from '../../../core/models';
+import { AreasStore } from '../../areas/store/areas.store';
+import { signal } from '@angular/core';
 
 const mockTask = (over: Partial<TaskSummary> = {}): TaskSummary => ({
   id: 'task-1', title: 'Entregar práctica 2', status: 'todo', priority: 'high', dueDate: '2026-12-15',
@@ -13,14 +15,25 @@ const mockTask = (over: Partial<TaskSummary> = {}): TaskSummary => ({
 } as TaskSummary);
 
 const mockCalendar = (): CalendarDto => ({
-  id: 'cal-1', name: 'Personal', color: '#3b82f6', scope: 'personal', enabled: true, lastSyncedAt: null,
+  id: 'cal-1', name: 'Personal', color: '#3b82f6', areaId: null, enabled: true, lastSyncedAt: null,
 });
 
 const mockEvent = (): CalendarEventDto => ({
   id: 'evt-1', calendarId: 'cal-1', title: 'Daily', start: '2026-11-14T09:00:00Z',
   end: '2026-11-14T10:00:00Z', allDay: false, date: null, location: null,
-  description: null, recurring: false, color: '#3b82f6', scope: 'personal',
+  description: null, recurring: false, color: '#3b82f6', areaId: null, areaName: null,
 });
+
+/** Dos ámbitos: «Trabajo» (con el elemento area-1 dentro) y «Universidad». */
+function areasStub() {
+  const parents: Record<string, string> = { 'area-1': 'work' };
+  return {
+    loaded: signal(true).asReadonly(),
+    roots: signal([{ id: 'work', name: 'Trabajo' }, { id: 'uni', name: 'Universidad' }]).asReadonly(),
+    rootIdOf: (id: string) => parents[id] ?? id,
+    ensureLoaded: vi.fn().mockResolvedValue(undefined),
+  };
+}
 
 function mockService() {
   return {
@@ -38,6 +51,7 @@ describe('CalendarStore', () => {
 
   beforeEach(() => {
     localStorage.removeItem('calendar_show_tasks');
+    localStorage.removeItem('calendar_area');
     service = mockService();
     taskService = { byDueDate: vi.fn(() => of([])) };
     TestBed.configureTestingModule({
@@ -45,6 +59,7 @@ describe('CalendarStore', () => {
         CalendarStore,
         { provide: CalendarService, useValue: service },
         { provide: TaskService, useValue: taskService },
+        { provide: AreasStore, useValue: areasStub() },
       ],
     });
     store = TestBed.inject(CalendarStore);
@@ -66,8 +81,9 @@ describe('CalendarStore', () => {
     expect(store.error()).toBeTruthy();
   });
 
-  it('visibleEvents filters by scope', async () => {
-    const workEvent: CalendarEventDto = { ...mockEvent(), id: 'evt-2', scope: 'work' };
+  /** specs/calendar-integration «Selector de ámbito» y «Todos incluye los calendarios sin ámbito». */
+  it('visibleEvents filtra por ámbito y «Todos» incluye los sin ámbito', async () => {
+    const workEvent: CalendarEventDto = { ...mockEvent(), id: 'evt-2', areaId: 'work', areaName: 'Trabajo' };
     service.listCalendars.mockReturnValue(
       of({ isSuccess: true, isFailure: false, value: { calendars: [mockCalendar()] } }),
     );
@@ -78,14 +94,20 @@ describe('CalendarStore', () => {
     await store.loadCalendars();
     await store.loadEvents(new Date(), new Date());
 
-    store.setScope('work');
-    expect(store.visibleEvents().every((e) => e.scope === 'work')).toBe(true);
+    store.setArea('work');
+    expect(store.visibleEvents().map((e) => e.id)).toEqual(['evt-2']);
+    expect(localStorage.getItem('calendar_area')).toBe('work');
 
-    store.setScope('personal');
-    expect(store.visibleEvents().every((e) => e.scope === 'personal')).toBe(true);
+    store.setArea('uni');
+    expect(store.visibleEvents()).toEqual([]);
 
-    store.setScope('all');
+    store.setArea('all');
     expect(store.visibleEvents().length).toBe(2);
+  });
+
+  it('un ámbito recordado que ya no existe se trata como «Todos»', () => {
+    store.setArea('borrado');
+    expect(store.area()).toBe('all');
   });
 
   it('visibleEvents filters out hidden calendars', async () => {
@@ -143,12 +165,15 @@ describe('CalendarStore', () => {
       expect(taskDayRange(new Date(2026, 0, 1), new Date(2026, 5, 1))).toEqual({ from: '2026-01-01', to: '2026-03-03' });
     });
 
-    it('el selector Personal · Trabajo no afecta a las tareas', async () => {
+    it('el selector de ámbito filtra las tareas por el ámbito raíz de su elemento', async () => {
       taskService.byDueDate.mockReturnValue(of([mockTask()]));
       await store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
 
-      store.setScope('work');
+      store.setArea('work');
       expect(store.visibleTasks().length).toBe(1);
+
+      store.setArea('uni');
+      expect(store.visibleTasks()).toEqual([]);
     });
 
     it('«Mostrar tareas» las oculta y se recuerda en localStorage', async () => {
