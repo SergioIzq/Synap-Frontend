@@ -109,6 +109,8 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     :host ::ng-deep .synap-task--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.65; }
     :host ::ng-deep .synap-task--done .fc-event-title::before,
     :host ::ng-deep .synap-task--done .fc-list-event-title a::before { content: '☑ '; }
+    :host ::ng-deep .synap-task--recurring .fc-event-title::after,
+    :host ::ng-deep .synap-task--recurring .fc-list-event-title a::after { content: ' ↻'; opacity: 0.7; }
     :host ::ng-deep .synap-task--overdue {
       border-color: var(--p-red-500, #ef4444) !important;
       background: color-mix(in srgb, var(--p-red-500, #ef4444) 14%, var(--p-content-background)) !important;
@@ -492,6 +494,7 @@ export function toFcTask(task: TaskSummary, today: string): object {
   const classNames = ['synap-task'];
   if (task.status === 'done') classNames.push('synap-task--done');
   else if (isOverdue(task, today)) classNames.push('synap-task--overdue');
+  if (task.recurrence) classNames.push('synap-task--recurring');
   return {
     id: `task-${task.id}`,
     title: task.title,

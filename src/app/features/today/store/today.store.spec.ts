@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { TODAY_AREA_KEY, TodayStore } from './today.store';
 import { TodayService } from '../../../core/services/api/today.service';
+import { NotificationService } from "../../../core/services/notification.service";
 import { TaskService } from '../../../core/services/api/task.service';
 import { TodayView, nextDayIso } from '../../../core/models';
 
@@ -23,6 +24,7 @@ const view = (over: Partial<TodayView> = {}): TodayView => ({
 
 describe('TodayStore', () => {
   let store: TodayStore;
+  const notifications = { success: vi.fn() };
   let service: { get: ReturnType<typeof vi.fn> };
   let tasks: { setStatus: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
 
@@ -32,6 +34,7 @@ describe('TodayStore', () => {
         TodayStore,
         { provide: TodayService, useValue: service },
         { provide: TaskService, useValue: tasks },
+        { provide: NotificationService, useValue: notifications },
       ],
     });
     return TestBed.inject(TodayStore);
@@ -110,6 +113,26 @@ describe('TodayStore', () => {
       title: 'Entregar', description: 'Detalle', status: 'todo', priority: 'high', dueDate: '2026-12-14',
     });
     expect(service.get).toHaveBeenCalledTimes(2);
+  });
+
+  /** tareas-recurrentes: el PUT reemplaza todos los campos y no debe perder la repetición. */
+  it('«Para mañana» conserva la repetición', async () => {
+    tasks.get.mockReturnValue(of({ id: 'task-1', title: 'Regar', description: null, status: 'todo', priority: 'medium', dueDate: '2026-12-10', recurrence: 'daily' }));
+    tasks.update.mockReturnValue(of({ status: 'todo', cancelledReminders: 0 }));
+    store = create();
+    await store.load();
+    await store.postpone('task-1');
+
+    expect(tasks.update).toHaveBeenCalledWith('task-1', expect.objectContaining({ recurrence: 'daily' }));
+  });
+
+  it('completar una tarea que se repite avisa de cuándo vence la siguiente', async () => {
+    tasks.setStatus.mockReturnValue(of({ status: 'done', cancelledReminders: 0, nextOccurrence: { id: 'task-2', dueDate: '2026-12-21' } }));
+    store = create();
+    await store.load();
+    await store.complete('task-1');
+
+    expect(notifications.success).toHaveBeenCalledWith('Tarea hecha', expect.stringContaining('La siguiente vence el 21 dic'));
   });
 
   it('una acción que falla deja el error y libera la tarea', async () => {

@@ -4,7 +4,15 @@ import { AreaService } from '../../../core/services/api/area.service';
 import { TaskService } from '../../../core/services/api/task.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CompletionSoundService } from '../../../core/services/completion-sound.service';
-import { ChecklistItem, TaskInput, TaskStatus, TaskStatusChange, TaskSummary, groupTasksByStatus } from '../../../core/models';
+import {
+  ChecklistItem,
+  TaskInput,
+  TaskStatus,
+  TaskStatusChange,
+  TaskSummary,
+  formatDueDate,
+  groupTasksByStatus,
+} from '../../../core/models';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { AreasStore } from './areas.store';
 
@@ -22,13 +30,28 @@ function readView(): TaskView {
 
 /**
  * Avisa de cuántos recordatorios se cancelaron al completar una tarea (specs/reminders «Completar
- * una tarea cancela sus recordatorios pendientes»). Compartido por la página de elemento y el
- * detalle de tarea.
+ * una tarea cancela sus recordatorios pendientes») y, si se repetía, de cuándo vence la siguiente
+ * (specs/tareas «Aviso al completar»). Compartido por la página de elemento, el detalle de tarea y
+ * «Hoy».
  */
 export function announceStatusChange(notifications: NotificationService, change: TaskStatusChange): void {
-  if (change.status !== 'done' || change.cancelledReminders === 0) return;
+  if (change.status !== 'done') return;
   const n = change.cancelledReminders;
-  notifications.success('Tarea hecha', n === 1 ? 'Se canceló 1 recordatorio pendiente.' : `Se cancelaron ${n} recordatorios pendientes.`);
+  const parts = [
+    change.nextOccurrence ? `La siguiente vence el ${formatDueDate(change.nextOccurrence.dueDate)}.` : '',
+    n === 0 ? '' : n === 1 ? 'Se canceló 1 recordatorio pendiente.' : `Se cancelaron ${n} recordatorios pendientes.`,
+  ].filter((p) => p);
+  if (parts.length > 0) notifications.success('Tarea hecha', parts.join(' '));
+}
+
+/**
+ * La tarea nueva que creó el servidor al completar una que se repite, tal como la crea: la misma
+ * por hacer, con la checklist sin marcar y la fecha siguiente. La completada pierde la repetición.
+ */
+export function nextOccurrenceOf(task: TaskSummary, change: TaskStatusChange): TaskSummary | null {
+  const next = change.nextOccurrence;
+  if (!next) return null;
+  return { ...task, id: next.id, status: 'todo', dueDate: next.dueDate, checklistDone: 0, createdAt: new Date().toISOString() };
 }
 
 /**
@@ -134,6 +157,11 @@ export class AreaTasksStore {
     try {
       const change = await firstValueFrom(this.taskService.setStatus(taskId, status));
       announceStatusChange(this.notifications, change);
+      const next = nextOccurrenceOf(task, change);
+      if (next) {
+        // Sin recargar: la nueva aparece en la lista y la completada se queda sin repetición.
+        this._tasks.update((tasks) => [...tasks.map((t) => (t.id === taskId ? { ...t, recurrence: null } : t)), next]);
+      }
       void this.areasStore.refreshCounters();
     } catch (err) {
       this._tasks.set(before);
