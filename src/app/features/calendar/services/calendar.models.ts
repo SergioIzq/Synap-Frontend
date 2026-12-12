@@ -4,7 +4,8 @@ export interface CalendarDto {
   name: string;
   /** Color efectivo: el elegido por el usuario o, si no, el del servidor. */
   color: string;
-  scope: 'personal' | 'work';
+  /** Ámbito raíz al que está ligado; null si no tiene o si ese ámbito está archivado. */
+  areaId: string | null;
   enabled: boolean;
   lastSyncedAt: string | null;
   lastSyncError?: string | null;
@@ -28,7 +29,8 @@ export interface CalendarEventDto {
   description: string | null;
   recurring: boolean;
   color: string;
-  scope: 'personal' | 'work';
+  areaId: string | null;
+  areaName: string | null;
 }
 
 export interface CalendarEventsResponse {
@@ -42,7 +44,7 @@ export interface ApiCalendarSummary {
   name: string;
   effectiveColor: string;
   color: string | null;
-  scope: 'personal' | 'work';
+  areaId: string | null;
   enabled: boolean;
   lastSyncedAt: string | null;
   lastSyncError: string | null;
@@ -62,7 +64,8 @@ export interface ApiCalendarEvent {
   location: string | null;
   description: string | null;
   calendarId: string | null;
-  scope: 'personal' | 'work';
+  areaId: string | null;
+  areaName: string | null;
   color: string;
 }
 
@@ -74,9 +77,13 @@ export interface ApiCalendarEventsResponse {
 }
 
 export interface PatchCalendarRequest {
-  scope?: 'personal' | 'work';
+  /** Id de un ámbito raíz, o cadena vacía para dejar el calendario sin ámbito. */
+  areaId?: string;
   color?: string;
   enabled?: boolean;
 }
 
-export type CalendarScope = 'personal' | 'work' | 'all';
+/** Filtro de ámbito de la vista Calendario: {@link ALL_AREAS} o el id de un ámbito raíz. */
+export type CalendarAreaFilter = string;
+
+export const ALL_AREAS: CalendarAreaFilter = 'all';

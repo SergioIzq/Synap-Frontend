@@ -70,6 +70,16 @@ export class AreasStore {
     return id ? this.byId().get(id) : undefined;
   }
 
+  /** Los ámbitos (elementos raíz) no archivados, en el orden del usuario. */
+  readonly roots = computed<AreaTreeNode[]>(() => this.tree());
+
+  /** El id del ámbito raíz de un elemento; undefined si no está en el árbol (o está archivado). */
+  rootIdOf(id: string | null | undefined): string | undefined {
+    let node = this.node(id);
+    while (node?.parentId) node = this.node(node.parentId);
+    return node?.id;
+  }
+
   /**
    * El tipo que se propone para un hijo nuevo: el nombre de nivel del ámbito para esa profundidad
    * (el nivel N nombra a los elementos a N pasos del ámbito).

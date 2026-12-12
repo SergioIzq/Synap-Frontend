@@ -23,23 +23,23 @@ describe('CalendarService', () => {
     http.expectOne(`${base}/calendars`).flush(payload);
   });
 
-  it('listEvents includes scope param when not all', () => {
+  it('listEvents sends areaId when an area is chosen', () => {
     const from = new Date('2026-11-14T00:00:00Z');
     const to = new Date('2026-11-21T00:00:00Z');
     const payload = { isSuccess: true, isFailure: false, value: { events: [] } };
-    service.listEvents(from, to, 'work').subscribe();
+    service.listEvents(from, to, 'area-1').subscribe();
     const req = http.expectOne((r) => r.url === `${base}/events`);
-    expect(req.request.params.get('scope')).toBe('work');
+    expect(req.request.params.get('areaId')).toBe('area-1');
     req.flush(payload);
   });
 
-  it('listEvents omits scope param when all', () => {
+  it('listEvents omits areaId when all', () => {
     const from = new Date('2026-11-14T00:00:00Z');
     const to = new Date('2026-11-21T00:00:00Z');
     const payload = { isSuccess: true, isFailure: false, value: { events: [] } };
     service.listEvents(from, to, 'all').subscribe();
     const req = http.expectOne((r) => r.url === `${base}/events`);
-    expect(req.request.params.has('scope')).toBe(false);
+    expect(req.request.params.has('areaId')).toBe(false);
     req.flush(payload);
   });
 
@@ -49,10 +49,10 @@ describe('CalendarService', () => {
   });
 
   it('patchCalendar PATCHes /calendar/calendars/:id', () => {
-    service.patchCalendar('cal-1', { scope: 'work' }).subscribe();
+    service.patchCalendar('cal-1', { areaId: 'area-1' }).subscribe();
     const req = http.expectOne(`${base}/calendars/cal-1`);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ scope: 'work' });
+    expect(req.request.body).toEqual({ areaId: 'area-1' });
     req.flush(null);
   });
 });
