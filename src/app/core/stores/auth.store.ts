@@ -8,6 +8,8 @@ const TOKEN_STORAGE_KEY = 'synap_token';
 
 /** Per-user data cached on the device (e.g. the assistant conversation) - wiped on logout. */
 export const USER_CACHE_PREFIX = 'synap.chat.';
+/** Los recientes de la paleta de búsqueda (busqueda-global D3), también por usuario. */
+export const PALETTE_RECENTS_PREFIX = 'synap.palette.';
 
 /**
  * Plain-signals store, not @ngrx/signals' signalStore: that package has no release supporting
@@ -95,11 +97,14 @@ function subjectOf(token: string | null): string | null {
   }
 }
 
-/** specs/ai-assistant "Conversation cleared on sign out" - the next user on this device sees nothing. */
+/**
+ * specs/ai-assistant "Conversation cleared on sign out" - the next user on this device sees nothing.
+ * Lo mismo con los recientes de la paleta de búsqueda.
+ */
 function clearUserCaches(): void {
   try {
     Object.keys(localStorage)
-      .filter((key) => key.startsWith(USER_CACHE_PREFIX))
+      .filter((key) => key.startsWith(USER_CACHE_PREFIX) || key.startsWith(PALETTE_RECENTS_PREFIX))
       .forEach((key) => localStorage.removeItem(key));
   } catch {
     // Storage unavailable - nothing was cached either.

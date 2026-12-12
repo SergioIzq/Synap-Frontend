@@ -8,6 +8,7 @@ import {
   TaskDetail,
   TaskInput,
   TaskStatus,
+  TaskSearchResult,
   TaskStatusChange,
   TaskSummary,
 } from '../../models';
@@ -22,6 +23,16 @@ export class TaskService {
   byDueDate(from: string, to: string): Observable<TaskSummary[]> {
     return this.http
       .get<ApiResult<TaskSummary[]>>(this.apiUrl, { params: { dueFrom: from, dueTo: to } })
+      .pipe(map((res) => res.value));
+  }
+
+  /**
+   * Las tareas cuyo título o descripción contienen el texto, sin distinguir mayúsculas ni acentos
+   * (busqueda-global D2). Con menos de dos caracteres el servidor devuelve una lista vacía.
+   */
+  search(q: string): Observable<TaskSearchResult[]> {
+    return this.http
+      .get<ApiResult<TaskSearchResult[]>>(`${this.apiUrl}/search`, { params: { q } })
       .pipe(map((res) => res.value));
   }
 

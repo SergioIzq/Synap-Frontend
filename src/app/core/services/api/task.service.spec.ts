@@ -73,6 +73,15 @@ describe('TaskService', () => {
     expect((await done).nextOccurrence).toEqual({ id: 't2', dueDate: '2026-12-21' });
   });
 
+  it('search() asks for the text and returns the results (busqueda-global 2.1)', async () => {
+    const promise = firstValueFrom(service.search('práctica'));
+    const req = http.expectOne((r) => r.method === 'GET' && r.url === `${base}/search`);
+    expect(req.request.params.get('q')).toBe('práctica');
+    const results = [{ id: 't1', title: 'Revisar la práctica', status: 'todo', priority: 'medium', dueDate: null, areaId: 'a1', areaName: 'Cálculo', areaColor: 'teal', rootAreaId: 'u', rootAreaName: 'Universidad', recurrence: null }];
+    req.flush({ value: results });
+    expect(await promise).toEqual(results);
+  });
+
   it('update(), move() and delete() hit their endpoints', async () => {
     const updated = firstValueFrom(service.update('t1', { title: 'Otra', priority: 'high' }));
     http.expectOne({ method: 'PUT', url: `${base}/t1` }).flush({ value: { status: 'todo', cancelledReminders: 0 } });
