@@ -98,6 +98,21 @@ describe('AreaTasksStore', () => {
     expect(notifications.success).toHaveBeenCalledWith('Tarea hecha', 'Se cancelaron 2 recordatorios pendientes.');
   });
 
+  it('completing a monthly task warns of the next date and shows the new one without reloading (tareas-recurrentes 2.4)', async () => {
+    areaService.tasks.mockReturnValue(of([task('m', { dueDate: '2026-12-05', recurrence: 'monthly:5', checklistDone: 3, checklistTotal: 3 })]));
+    await store.load('web');
+    areaService.tasks.mockClear();
+    taskService.setStatus.mockReturnValue(of({ status: 'done', cancelledReminders: 0, nextOccurrence: { id: 'm2', dueDate: '2027-01-05' } }));
+
+    await store.setStatus('m', 'done');
+
+    expect(areaService.tasks).not.toHaveBeenCalled();
+    const next = store.tasks().find((t) => t.id === 'm2')!;
+    expect(next).toMatchObject({ status: 'todo', dueDate: '2027-01-05', recurrence: 'monthly:5', checklistDone: 0, checklistTotal: 3 });
+    expect(store.tasks().find((t) => t.id === 'm')!.recurrence).toBeNull();
+    expect(notifications.success).toHaveBeenCalledWith('Tarea hecha', expect.stringContaining('La siguiente vence el 5 ene'));
+  });
+
   it('puts the task back when the server refuses the change', async () => {
     await store.load('web');
     taskService.setStatus.mockReturnValue(throwError(() => new Error('nope')));

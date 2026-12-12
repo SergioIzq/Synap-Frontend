@@ -11,6 +11,7 @@ import {
   TASK_STATUS_LABELS,
   TaskStatus,
   TaskSummary,
+  describeRecurrence,
   formatDueDate,
   isOverdue,
   todayIso,
@@ -285,6 +286,11 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
           <i class="pi pi-calendar" style="font-size: 0.65rem"></i> {{ due(task) }}
         </span>
       }
+      @if (task.recurrence) {
+        <span class="chip" [attr.title]="ruleOf(task.recurrence)" [attr.aria-label]="'Se repite: ' + ruleOf(task.recurrence)">
+          <i class="pi pi-replay" style="font-size: 0.65rem"></i>
+        </span>
+      }
       @if (task.checklistTotal > 0 && !inList) {
         <span class="chip"><i class="pi pi-check-square" style="font-size: 0.65rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
       }
@@ -360,6 +366,11 @@ export class AreaTasksComponent {
 
   protected due(task: TaskSummary): string {
     return formatDueDate(task.dueDate!, this.today());
+  }
+
+  /** La regla en palabras, para el título del icono de repetición. */
+  protected ruleOf(recurrence: string): string {
+    return describeRecurrence(recurrence);
   }
 
   protected showArea(task: TaskSummary): boolean {

@@ -39,6 +39,8 @@ export interface TaskSummary {
   checklistDone: number;
   checklistTotal: number;
   createdAt: string;
+  /** Cómo se repite (tareas-recurrentes); null si no se repite. */
+  recurrence?: string | null;
 }
 
 export interface ChecklistItem {
@@ -56,6 +58,8 @@ export interface TaskDetail {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  /** «daily», «weekly:<0-6>» (0 = lunes) o «monthly:<1-28>»; null si no se repite. */
+  recurrence: string | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -79,12 +83,27 @@ export interface TaskInput {
   dueDate?: string | null;
   /** Checklist inicial al crear (crear-tarea-con-checklist D2): textos ya recortados y sin vacíos. */
   checklist?: string[];
+  /**
+   * La repetición (tareas-recurrentes); exige fecha límite. Al editar se envía siempre: el PUT
+   * reemplaza todos los campos y una ausente deja la tarea sin repetición.
+   */
+  recurrence?: string | null;
 }
 
-/** Respuesta de cambiar el estado o editar: cuántos recordatorios se cancelaron al completarla. */
+/** La tarea creada al completar una que se repite (tareas-recurrentes D4). */
+export interface TaskOccurrence {
+  id: string;
+  dueDate: string;
+}
+
+/**
+ * Respuesta de cambiar el estado o editar: cuántos recordatorios se cancelaron al completarla y,
+ * si se repetía, la siguiente ocurrencia.
+ */
 export interface TaskStatusChange {
   status: TaskStatus;
   cancelledReminders: number;
+  nextOccurrence?: TaskOccurrence | null;
 }
 
 /** Hoy en el reloj del navegador, «yyyy-MM-dd»: «vencida» se decide con la fecha local (ambitos-y-tareas design.md). */
@@ -132,4 +151,35 @@ export function formatDueDate(dueDate: string, today: string = todayIso()): stri
   const date = new Date(`${dueDate}T00:00:00`);
   const sameYear = dueDate.slice(0, 4) === today.slice(0, 4);
   return date.toLocaleDateString('es-ES', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Qué tipo de repetición tiene una tarea, para el selector (tareas-recurrentes D5). */
+export type RecurrenceKind = 'none' | 'daily' | 'weekly' | 'monthly';
+
+export function recurrenceKind(recurrence: string | null | undefined): RecurrenceKind {
+  if (!recurrence) return 'none';
+  if (recurrence === 'daily') return 'daily';
+  return recurrence.startsWith('weekly:') ? 'weekly' : 'monthly';
+}
+
+/** El día de la semana de una fecha «yyyy-MM-dd», con 0 = lunes como en la API. */
+export function weekdayOf(dueDate: string): number {
+  return (new Date(`${dueDate}T00:00:00`).getDay() + 6) % 7;
+}
+
+/**
+ * La repetición de un tipo que cae en el día de la fecha límite: el mismo día de la semana, o el
+ * mismo día del mes hasta el 28, que es el último que existe en todos los meses.
+ */
+export function recurrenceFor(kind: RecurrenceKind, dueDate: string): string | null {
+  switch (kind) {
+    case 'daily':
+      return 'daily';
+    case 'weekly':
+      return `weekly:${weekdayOf(dueDate)}`;
+    case 'monthly':
+      return `monthly:${Math.min(Number(dueDate.slice(8, 10)), 28)}`;
+    default:
+      return null;
+  }
 }

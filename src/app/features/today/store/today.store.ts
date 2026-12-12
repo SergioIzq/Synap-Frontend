@@ -2,6 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { TodayService } from '../../../core/services/api/today.service';
 import { TaskService } from '../../../core/services/api/task.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { announceStatusChange } from '../../areas/store/area-tasks.store';
 import { TodayAreaFilter, TodayView, isTodayEmpty, nextDayIso } from '../../../core/models';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
 
@@ -33,6 +35,7 @@ function saveArea(area: TodayAreaFilter): void {
 export class TodayStore {
   private readonly service = inject(TodayService);
   private readonly tasks = inject(TaskService);
+  private readonly notifications = inject(NotificationService);
 
   private readonly _view = signal<TodayView | null>(null);
   private readonly _area = signal<TodayAreaFilter>(readArea());
@@ -77,7 +80,11 @@ export class TodayStore {
 
   /** Completar: el servidor cancela sus recordatorios pendientes (specs/vista-hoy «Completar desde Hoy»). */
   async complete(taskId: string): Promise<void> {
-    await this.act(taskId, () => firstValueFrom(this.tasks.setStatus(taskId, 'done')), 'No se pudo completar la tarea.');
+    await this.act(
+      taskId,
+      async () => announceStatusChange(this.notifications, await firstValueFrom(this.tasks.setStatus(taskId, 'done'))),
+      'No se pudo completar la tarea.',
+    );
   }
 
   /**
@@ -98,6 +105,8 @@ export class TodayStore {
             status: task.status,
             priority: task.priority,
             dueDate: nextDayIso(view.date),
+            // El PUT reemplaza todos los campos: sin esto perdería la repetición.
+            recurrence: task.recurrence,
           }),
         );
       },

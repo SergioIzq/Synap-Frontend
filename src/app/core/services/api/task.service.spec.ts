@@ -53,6 +53,26 @@ describe('TaskService', () => {
     expect(await promise).toEqual({ status: 'done', cancelledReminders: 2 });
   });
 
+  it('sends the recurrence and returns the next occurrence (tareas-recurrentes 2.1)', async () => {
+    const created = firstValueFrom(service.create('a1', { title: 'Sacar la basura', dueDate: '2026-12-14', recurrence: 'weekly:0' }));
+    const createReq = http.expectOne({ method: 'POST', url: base });
+    expect(createReq.request.body).toEqual({ areaId: 'a1', title: 'Sacar la basura', dueDate: '2026-12-14', recurrence: 'weekly:0' });
+    createReq.flush({ value: 't1' });
+    await created;
+
+    const updated = firstValueFrom(service.update('t1', { title: 'Sacar la basura', dueDate: '2026-12-14', recurrence: null }));
+    const updateReq = http.expectOne({ method: 'PUT', url: `${base}/t1` });
+    expect(updateReq.request.body).toEqual({ title: 'Sacar la basura', dueDate: '2026-12-14', recurrence: null });
+    updateReq.flush({ value: { status: 'todo', cancelledReminders: 0, nextOccurrence: null } });
+    await updated;
+
+    const done = firstValueFrom(service.setStatus('t1', 'done'));
+    http.expectOne({ method: 'PATCH', url: `${base}/t1/status` }).flush({
+      value: { status: 'done', cancelledReminders: 0, nextOccurrence: { id: 't2', dueDate: '2026-12-21' } },
+    });
+    expect((await done).nextOccurrence).toEqual({ id: 't2', dueDate: '2026-12-21' });
+  });
+
   it('update(), move() and delete() hit their endpoints', async () => {
     const updated = firstValueFrom(service.update('t1', { title: 'Otra', priority: 'high' }));
     http.expectOne({ method: 'PUT', url: `${base}/t1` }).flush({ value: { status: 'todo', cancelledReminders: 0 } });
