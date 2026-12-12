@@ -153,6 +153,21 @@ export function formatDueDate(dueDate: string, today: string = todayIso()): stri
   return date.toLocaleDateString('es-ES', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** Un resultado de GET /api/tasks/search (busqueda-global): la tarea con su elemento y su ámbito. */
+export interface TaskSearchResult {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  areaId: string;
+  areaName: string;
+  areaColor: string | null;
+  rootAreaId: string;
+  rootAreaName: string;
+  recurrence: string | null;
+}
+
 /** Qué tipo de repetición tiene una tarea, para el selector (tareas-recurrentes D5). */
 export type RecurrenceKind = 'none' | 'daily' | 'weekly' | 'monthly';
 

@@ -11,6 +11,8 @@ import { MobileUxService } from '../services/mobile-ux.service';
 import { PullToRefreshComponent } from '../../shared/components/mobile/pull-to-refresh.component';
 import { OfflineBannerComponent } from '../../shared/components/mobile/offline-banner.component';
 import { haptic } from '../utils/haptic';
+import { CommandPaletteComponent } from '../../shared/components/command-palette.component';
+import { CommandPaletteService } from '../services/command-palette.service';
 
 interface NavItem {
   path: string;
@@ -27,7 +29,16 @@ interface NavItem {
   selector: 'app-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynapLogoComponent, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, PullToRefreshComponent, OfflineBannerComponent],
+  imports: [
+    SynapLogoComponent,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ButtonModule,
+    PullToRefreshComponent,
+    OfflineBannerComponent,
+    CommandPaletteComponent,
+  ],
   animations: [routeAnimations],
   styles: [`
     :host {
@@ -184,6 +195,24 @@ interface NavItem {
     .content { overscroll-behavior-y: contain; }
 
     .synap-sheet-button.active { font-weight: 700; }
+
+    /* Botón de búsqueda de la barra lateral (busqueda-global D3). */
+    .search-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      margin: 0 0 0.75rem;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--p-text-muted-color);
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      kbd { margin-left: auto; font-family: inherit; font-size: 0.72rem; opacity: 0.8; }
+    }
   `],
   template: `
 
@@ -192,6 +221,12 @@ interface NavItem {
         <app-synap-logo />
         <span>Synap</span>
       </div>
+
+      <button type="button" class="search-btn" aria-label="Buscar" (click)="openSearch()">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        Buscar
+        <kbd>{{ searchShortcut }}</kbd>
+      </button>
 
       @for (item of sideNav; track item.path) {
         <a class="nav-link" [routerLink]="item.path" routerLinkActive="active">
@@ -263,6 +298,10 @@ interface NavItem {
       <div class="synap-sheet" role="dialog" aria-modal="true" aria-label="Más secciones">
         <div class="synap-sheet-group">
           <div class="synap-sheet-header"><div class="synap-sheet-title">Más</div></div>
+          <button type="button" class="synap-sheet-button" (click)="moreOpen.set(false); openSearch()">
+            <i class="pi pi-search"></i>
+            Buscar
+          </button>
           @for (item of moreNav; track item.path) {
             <a class="synap-sheet-button" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
               <i [class]="item.icon"></i>
@@ -277,12 +316,18 @@ interface NavItem {
         <button type="button" class="synap-sheet-button synap-sheet-cancel" (click)="moreOpen.set(false)">Cancelar</button>
       </div>
     }
+
+    <app-command-palette />
   `,
 })
 export class AppShellComponent {
   private readonly authStore = inject(AuthStore);
   private readonly areasStore = inject(AreasStore);
   private readonly router = inject(Router);
+  private readonly palette = inject(CommandPaletteService);
+
+  /** El atajo como se escribe en este sistema. */
+  protected readonly searchShortcut = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘K' : 'Ctrl K';
 
   /** «Hoy» va primero: es la página de inicio (vista-hoy design.md D8). */
   protected readonly mainNav: NavItem[] = [
@@ -339,11 +384,18 @@ export class AppShellComponent {
   }
 
   /**
-   * "n" opens the note composer from any page (specs/web-experience "Keyboard shortcut to
+   * Ctrl/Cmd+K opens the search palette; "n" opens the note composer from any page (specs/web-experience "Keyboard shortcut to
    * create a note") - never while the user is typing in a field.
    */
   @HostListener('document:keydown', ['$event'])
   protected onKeydown(event: KeyboardEvent): void {
+    // Ctrl/Cmd+K abre la búsqueda aunque el foco esté en un campo (busqueda-global D3).
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.palette.open();
+      return;
+    }
+
     if (event.key !== 'n' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
 
     const target = event.target as HTMLElement | null;
@@ -353,9 +405,14 @@ export class AppShellComponent {
     void this.router.navigate(['/app/notes'], { queryParams: { compose: 1 } });
   }
 
+  protected openSearch(): void {
+    this.palette.open();
+  }
+
   logout(): void {
     // El árbol es del usuario que sale: el siguiente en este dispositivo no debe verlo.
     this.areasStore.reset();
+    this.palette.close();
     this.authStore.logout();
     void this.router.navigate(['/auth/login']);
   }
