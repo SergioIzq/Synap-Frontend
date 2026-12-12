@@ -13,6 +13,7 @@ import {
   TodaySection,
   TodayTask,
   areaHex,
+  describeRecurrence,
   formatDueDate,
 } from '../../../core/models';
 import { formatDateTime, parseApiDate } from '../../../core/utils/dates';
@@ -230,6 +231,9 @@ interface TaskSectionView {
                   @if (task.checklistTotal) {
                     <span><i class="pi pi-check-square" style="font-size: 0.7rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
                   }
+                  @if (task.recurrence) {
+                    <span [attr.title]="ruleOf(task.recurrence)" [attr.aria-label]="'Se repite: ' + ruleOf(task.recurrence)"><i class="pi pi-replay" style="font-size: 0.7rem"></i></span>
+                  }
                   @if (block.key === 'overdue' && task.dueDate) {
                     <span>Vencía el {{ due(task.dueDate) }}</span>
                   }
@@ -335,6 +339,10 @@ export class TodayPage implements OnInit {
 
   protected due(day: string): string {
     return formatDueDate(day);
+  }
+
+  protected ruleOf(recurrence: string): string {
+    return describeRecurrence(recurrence);
   }
 
   protected eventTime(event: TodayEvent): string {

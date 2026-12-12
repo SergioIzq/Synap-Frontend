@@ -30,6 +30,7 @@ import {
   TaskDetail,
   TaskPriority,
   TaskStatus,
+  describeRecurrence,
   isOverdue,
 } from '../../../core/models';
 import { TaskService } from '../../../core/services/api/task.service';
@@ -37,6 +38,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { wideHost } from '../../../core/utils/wide-host';
+import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
 import { announceStatusChange } from '../store/area-tasks.store';
@@ -52,6 +54,7 @@ import { AreasStore } from '../store/areas.store';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RecurrencePickerComponent,
     AreaPickerComponent,
     ButtonModule,
     CdkDrag,
@@ -147,6 +150,7 @@ import { AreasStore } from '../store/areas.store';
 
     .missing { text-align: center; padding: 3rem 1rem; i { font-size: 2rem; color: var(--p-text-muted-color); } }
     .move-form { display: flex; flex-direction: column; gap: 0.75rem; }
+    .rule { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.75rem; color: var(--p-text-muted-color); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `
@@ -199,6 +203,13 @@ import { AreasStore } from '../store/areas.store';
             <div>
               <label for="task-due">Fecha límite @if (overdue()) { <span class="overdue">· vencida</span> }</label>
               <input id="task-due" type="date" pInputText class="full" [class.overdue]="overdue()" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" />
+            </div>
+            <div>
+              <label>Repetición</label>
+              <app-recurrence-picker [dueDate]="dueDate() || null" [(value)]="recurrence" />
+              @if (t.recurrence) {
+                <small class="rule"><i class="pi pi-replay" aria-hidden="true"></i> {{ ruleOf(t.recurrence) }}</small>
+              }
             </div>
           </div>
       </ng-template>
@@ -326,6 +337,7 @@ export class TaskDetailPage {
   protected readonly description = signal('');
   protected readonly priority = signal<TaskPriority>('medium');
   protected readonly dueDate = signal('');
+  protected readonly recurrence = signal<string | null>(null);
 
   protected readonly newItem = signal('');
   protected readonly editingItem = signal<string | null>(null);
@@ -339,7 +351,8 @@ export class TaskDetailPage {
       this.title() !== t.title ||
       this.description() !== (t.description ?? '') ||
       this.priority() !== t.priority ||
-      this.dueDate() !== (t.dueDate ?? '')
+      this.dueDate() !== (t.dueDate ?? '') ||
+      this.recurrence() !== (t.recurrence ?? null)
     );
   });
 
@@ -381,6 +394,12 @@ export class TaskDetailPage {
     this.description.set(task.description ?? '');
     this.priority.set(task.priority);
     this.dueDate.set(task.dueDate ?? '');
+    this.recurrence.set(task.recurrence ?? null);
+  }
+
+  /** La regla en palabras, con el mismo texto que los recordatorios («Todos los lunes»). */
+  protected ruleOf(recurrence: string): string {
+    return describeRecurrence(recurrence);
   }
 
   protected async save(): Promise<void> {
@@ -394,6 +413,7 @@ export class TaskDetailPage {
         status: t.status,
         priority: this.priority(),
         dueDate: this.dueDate() || null,
+        recurrence: this.dueDate() ? this.recurrence() : null,
       }));
       this.notifications.success('Tarea guardada');
       await this.load(t.id);
@@ -411,6 +431,11 @@ export class TaskDetailPage {
     try {
       const change = await firstValueFrom(this.service.setStatus(t.id, status));
       announceStatusChange(this.notifications, change);
+      if (change.nextOccurrence) {
+        // La completada queda como historial, sin repetición; la siguiente ya existe.
+        this.task.update((current) => (current ? { ...current, recurrence: null } : current));
+        if (this.recurrence() === t.recurrence) this.recurrence.set(null);
+      }
       if (change.cancelledReminders > 0) this.reminders()?.reload();
       void this.areas.refreshCounters();
     } catch (err) {
