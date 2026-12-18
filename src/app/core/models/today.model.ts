@@ -48,6 +48,16 @@ export interface TodayResurfacedNote {
   anchorTitle: string | null;
 }
 
+/** Un hábito programado hoy (specs/vista-hoy). */
+export interface TodayHabit {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  doneToday: boolean;
+  currentStreak: number;
+}
+
 /** GET /api/today. */
 export interface TodayView {
   /** El día local del usuario, «yyyy-MM-dd». */
@@ -60,6 +70,8 @@ export interface TodayView {
   inProgress: TodaySection<TodayTask>;
   reminders: TodaySection<TodayReminder>;
   resurfacedNote: TodayResurfacedNote | null;
+  /** Vacía con filtro de ámbito. Opcional para una API anterior a los hábitos. */
+  habits?: TodaySection<TodayHabit>;
 }
 
 /** El filtro de ámbito de «Hoy»: null es «Todos». */
@@ -73,6 +85,7 @@ export function isTodayEmpty(view: TodayView): boolean {
     view.dueToday.total === 0 &&
     view.inProgress.total === 0 &&
     view.reminders.total === 0 &&
+    (view.habits?.total ?? 0) === 0 &&
     !view.resurfacedNote
   );
 }
