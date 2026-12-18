@@ -1,0 +1,61 @@
+import { Habit, canMarkHabitDay, habitDayState, habitFrequencyLabel, habitGridWeeks } from './habit.model';
+
+const habit = (over: Partial<Habit> = {}): Habit => ({
+  id: 'h1',
+  name: 'Gimnasio',
+  icon: null,
+  color: null,
+  frequency: 'weekdays',
+  days: [1, 3, 5],
+  createdOn: '2026-12-01',
+  archivedAt: null,
+  scheduledToday: false,
+  doneToday: false,
+  currentStreak: 0,
+  bestStreak: 0,
+  completionRate: null,
+  checks: ['2026-12-14'],
+  ...over,
+});
+
+// Jueves 17 de diciembre de 2026.
+const today = '2026-12-17';
+
+/** habitos 2.3 - la cuadrícula aplica las mismas reglas que la API (specs/habitos). */
+describe('habit.model', () => {
+  it('la cuadrícula son 8 semanas de lunes a domingo que terminan en la semana de hoy', () => {
+    const weeks = habitGridWeeks(today);
+
+    expect(weeks).toHaveLength(8);
+    expect(weeks[7][0]).toBe('2026-12-14');
+    expect(weeks[7][6]).toBe('2026-12-20');
+    expect(weeks[0][0]).toBe('2026-10-26');
+  });
+
+  it('pinta cumplido, fallado, no programado, pendiente y futuro', () => {
+    const h = habit();
+
+    expect(habitDayState(h, '2026-12-14', today)).toBe('done'); // lunes marcado
+    expect(habitDayState(h, '2026-12-16', today)).toBe('missed'); // miércoles sin marcar
+    expect(habitDayState(h, '2026-12-15', today)).toBe('off'); // martes
+    expect(habitDayState(h, '2026-11-30', today)).toBe('off'); // antes de crearlo
+    expect(habitDayState(habit({ days: [4] }), today, today)).toBe('pending');
+    expect(habitDayState(h, '2026-12-18', today)).toBe('future');
+  });
+
+  it('solo se marcan días programados de hoy y los 7 anteriores', () => {
+    const h = habit({ days: [0, 1, 2, 3, 4, 5, 6], frequency: 'daily' });
+
+    expect(canMarkHabitDay(h, today, today)).toBe(true);
+    expect(canMarkHabitDay(h, '2026-12-10', today)).toBe(true);
+    expect(canMarkHabitDay(h, '2026-12-09', today)).toBe(false);
+    expect(canMarkHabitDay(h, '2026-12-18', today)).toBe(false);
+    expect(canMarkHabitDay(habit(), '2026-12-15', today)).toBe(false); // martes no programado
+    expect(canMarkHabitDay(habit({ archivedAt: '2026-12-16T10:00:00' }), '2026-12-16', today)).toBe(false);
+  });
+
+  it('describe la frecuencia', () => {
+    expect(habitFrequencyLabel(habit())).toBe('L, X, V');
+    expect(habitFrequencyLabel(habit({ frequency: 'daily' }))).toBe('Todos los días');
+  });
+});

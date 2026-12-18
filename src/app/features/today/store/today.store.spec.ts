@@ -5,6 +5,7 @@ import { TODAY_AREA_KEY, TodayStore } from './today.store';
 import { TodayService } from '../../../core/services/api/today.service';
 import { NotificationService } from "../../../core/services/notification.service";
 import { TaskService } from '../../../core/services/api/task.service';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { TodayView, nextDayIso } from '../../../core/models';
 
 const emptySection = { items: [], total: 0 };
@@ -26,6 +27,7 @@ describe('TodayStore', () => {
   let store: TodayStore;
   const notifications = { success: vi.fn() };
   let service: { get: ReturnType<typeof vi.fn> };
+  let habits: { setDay: ReturnType<typeof vi.fn> };
   let tasks: { setStatus: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
 
   function create(): TodayStore {
@@ -34,6 +36,7 @@ describe('TodayStore', () => {
         TodayStore,
         { provide: TodayService, useValue: service },
         { provide: TaskService, useValue: tasks },
+        { provide: HabitService, useValue: habits },
         { provide: NotificationService, useValue: notifications },
       ],
     });
@@ -43,6 +46,7 @@ describe('TodayStore', () => {
   beforeEach(() => {
     localStorage.removeItem(TODAY_AREA_KEY);
     service = { get: vi.fn(() => of(view())) };
+    habits = { setDay: vi.fn() };
     tasks = { setStatus: vi.fn(() => of({ status: 'done', cancelledReminders: 1 })), get: vi.fn(), update: vi.fn() };
   });
 
@@ -88,6 +92,31 @@ describe('TodayStore', () => {
     expect(store.area()).toBeNull();
     expect(store.error()).toBeNull();
     expect(store.view()).not.toBeNull();
+  });
+
+  /** specs/vista-hoy «Marcar un hábito desde Hoy». */
+  it('marcar un hábito lo actualiza con la racha de la respuesta, sin recargar', async () => {
+    const habit = { id: 'h1', name: 'Leer', icon: null, color: null, doneToday: false, currentStreak: 2 };
+    service.get.mockReturnValue(of(view({ habits: { items: [habit], total: 1 } })));
+    habits.setDay.mockReturnValue(of({ ...habit, doneToday: true, currentStreak: 3 }));
+    store = create();
+    await store.load();
+
+    await store.toggleHabit('h1', true);
+
+    expect(habits.setDay).toHaveBeenCalledWith('h1', '2026-12-13', true);
+    expect(store.view()?.habits?.items[0]).toEqual(expect.objectContaining({ doneToday: true, currentStreak: 3 }));
+    expect(service.get).toHaveBeenCalledTimes(1);
+    expect(store.busy().size).toBe(0);
+  });
+
+  it('un día solo con hábitos no está vacío', async () => {
+    const habit = { id: 'h1', name: 'Leer', icon: null, color: null, doneToday: false, currentStreak: 0 };
+    service.get.mockReturnValue(of(view({ habits: { items: [habit], total: 1 } })));
+    store = create();
+    await store.load();
+
+    expect(store.empty()).toBe(false);
   });
 
   /** specs/vista-hoy «Completar desde Hoy». */

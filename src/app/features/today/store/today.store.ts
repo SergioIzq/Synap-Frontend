@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { TodayService } from '../../../core/services/api/today.service';
 import { TaskService } from '../../../core/services/api/task.service';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { announceStatusChange } from '../../areas/store/area-tasks.store';
 import { TodayAreaFilter, TodayView, isTodayEmpty, nextDayIso } from '../../../core/models';
@@ -35,6 +36,7 @@ function saveArea(area: TodayAreaFilter): void {
 export class TodayStore {
   private readonly service = inject(TodayService);
   private readonly tasks = inject(TaskService);
+  private readonly habits = inject(HabitService);
   private readonly notifications = inject(NotificationService);
 
   private readonly _view = signal<TodayView | null>(null);
@@ -112,6 +114,35 @@ export class TodayStore {
       },
       'No se pudo mover la tarea a mañana.',
     );
+  }
+
+  /**
+   * Marca o desmarca un hábito hoy (specs/vista-hoy «Marcar un hábito desde Hoy»). La respuesta
+   * trae la racha recalculada, así que se sustituye en la vista sin volver a pedirla.
+   */
+  async toggleHabit(habitId: string, done: boolean): Promise<void> {
+    const view = this._view();
+    if (!view) return;
+    this._busy.update((busy) => new Set(busy).add(habitId));
+    this._error.set(null);
+    try {
+      const habit = await firstValueFrom(this.habits.setDay(habitId, view.date, done));
+      this._view.update((current) => {
+        if (!current?.habits) return current;
+        const items = current.habits.items.map((h) =>
+          h.id === habitId ? { ...h, doneToday: habit.doneToday, currentStreak: habit.currentStreak } : h,
+        );
+        return { ...current, habits: { ...current.habits, items } };
+      });
+    } catch (err) {
+      this._error.set(apiErrorMessage(err, 'No se pudo marcar el hábito.'));
+    } finally {
+      this._busy.update((busy) => {
+        const next = new Set(busy);
+        next.delete(habitId);
+        return next;
+      });
+    }
   }
 
   reset(): void {

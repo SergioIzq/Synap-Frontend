@@ -27,6 +27,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inbox/pages/review.page').then((m) => m.ReviewPage),
       },
       {
+        // Los hábitos (specs/habitos).
+        path: 'habitos',
+        loadComponent: () => import('./features/habits/pages/habits.page').then((m) => m.HabitsPage),
+      },
+      {
         path: 'notes',
         loadChildren: () => import('./features/notes/notes.routes').then((m) => m.NOTES_ROUTES),
       },
