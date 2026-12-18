@@ -43,6 +43,7 @@ export class SettingsStore {
   readonly calendarConnected = computed(() => this._calendar()?.connection != null);
   readonly hasGroqKey = computed(() => this._settings()?.ai.hasGroqKey ?? false);
   readonly briefing = computed(() => this._settings()?.briefing ?? null);
+  readonly weeklyReview = computed(() => this._settings()?.weeklyReview ?? null);
 
   async load(): Promise<void> {
     this._loading.set(true);
@@ -97,6 +98,19 @@ export class SettingsStore {
       this._settings.update((settings) => (settings ? { ...settings, briefing } : settings));
     } catch (err) {
       throw new Error(extractErrorMessage(err, 'No se pudo guardar el briefing.'));
+    } finally {
+      this._saving.set(false);
+    }
+  }
+
+  /** Activa o apaga el aviso de la revisión semanal, con su día y su hora (specs/revision-semanal). */
+  async setWeeklyReview(enabled: boolean, day: number | null, hour: number | null): Promise<void> {
+    this._saving.set(true);
+    try {
+      const weeklyReview = await firstValueFrom(this.settingsService.setWeeklyReview(enabled, day, hour));
+      this._settings.update((settings) => (settings ? { ...settings, weeklyReview } : settings));
+    } catch (err) {
+      throw new Error(extractErrorMessage(err, 'No se pudo guardar el aviso semanal.'));
     } finally {
       this._saving.set(false);
     }

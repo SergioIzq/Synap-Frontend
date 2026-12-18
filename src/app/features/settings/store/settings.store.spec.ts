@@ -47,12 +47,23 @@ describe('SettingsStore', () => {
       setModel: vi.fn((model: string | null) => of({ ...WITH_KEY, groqModel: model })),
       setBriefing: vi.fn(() => of({ enabled: false, hour: null, canBeDelivered: true })),
       sendBriefingNow: vi.fn(() => of(undefined)),
+      setWeeklyReview: vi.fn((enabled: boolean, day: number | null, hour: number | null) => of({ enabled, day, hour, canBeDelivered: false })),
       calendar: vi.fn(() => of(NO_CALENDAR)),
       connectCalDavCalendar: vi.fn(() => of(CALDAV_CONNECTED)),
       disconnectCalendar: vi.fn(() => of(NO_CALENDAR)),
     };
     TestBed.configureTestingModule({ providers: [{ provide: SettingsService, useValue: service }] });
     store = TestBed.inject(SettingsStore);
+  });
+
+  /** bandeja-y-revision-semanal 2.5 - specs/revision-semanal «Activar desde Configuración». */
+  it('setWeeklyReview() guarda el aviso y lo deja en los ajustes', async () => {
+    await store.load();
+
+    await store.setWeeklyReview(true, 0, 18);
+
+    expect(service.setWeeklyReview).toHaveBeenCalledWith(true, 0, 18);
+    expect(store.weeklyReview()).toEqual({ enabled: true, day: 0, hour: 18, canBeDelivered: false });
   });
 
   it('load() exposes settings and hasGroqKey', async () => {

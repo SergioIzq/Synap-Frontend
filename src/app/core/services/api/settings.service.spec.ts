@@ -43,7 +43,21 @@ describe('SettingsService', () => {
     const briefing = { enabled: true, hour: 7, canBeDelivered: true };
     const promise = firstValueFrom(service.get());
     http.expectOne({ method: 'GET', url: base }).flush({ value: { email: 'a@b.c', ai: AI, briefing } });
-    expect(await promise).toEqual({ email: 'a@b.c', ai: AI, briefing });
+    expect(await promise).toEqual({
+      email: 'a@b.c',
+      ai: AI,
+      briefing,
+      // Sin bloque «weeklyReview» se lee como aviso apagado.
+      weeklyReview: { enabled: false, day: null, hour: null, canBeDelivered: false },
+    });
+  });
+
+  it('setWeeklyReview() envía el interruptor, el día y la hora en un PUT', async () => {
+    const promise = firstValueFrom(service.setWeeklyReview(true, 0, 18));
+    const req = http.expectOne({ method: 'PUT', url: `${base}/weekly-review` });
+    expect(req.request.body).toEqual({ enabled: true, day: 0, hour: 18 });
+    req.flush({ value: { enabled: true, day: 0, hour: 18, canBeDelivered: true } });
+    expect(await promise).toEqual({ enabled: true, day: 0, hour: 18, canBeDelivered: true });
   });
 
   it('get() reads a response with no briefing block as the briefing being off', async () => {

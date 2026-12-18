@@ -18,6 +18,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/today/pages/today.page').then((m) => m.TodayPage),
       },
       {
+        // La bandeja de entrada (specs/bandeja) y la revisión semanal (specs/revision-semanal).
+        path: 'bandeja',
+        loadComponent: () => import('./features/inbox/pages/inbox.page').then((m) => m.InboxPage),
+      },
+      {
+        path: 'revision',
+        loadComponent: () => import('./features/inbox/pages/review.page').then((m) => m.ReviewPage),
+      },
+      {
         path: 'notes',
         loadChildren: () => import('./features/notes/notes.routes').then((m) => m.NOTES_ROUTES),
       },
