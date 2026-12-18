@@ -7,3 +7,4 @@ export * from './reminder.model';
 export * from './area.model';
 export * from './task.model';
 export * from './today.model';
+export * from './inbox.model';
