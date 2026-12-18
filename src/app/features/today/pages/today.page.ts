@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -13,6 +14,7 @@ import {
   TodaySection,
   TodayTask,
   areaHex,
+  areaIconClass,
   describeRecurrence,
   formatDueDate,
 } from '../../../core/models';
@@ -35,9 +37,13 @@ interface TaskSectionView {
   selector: 'app-today-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, MessageModule, NgTemplateOutlet, RouterLink, SelectModule, SkeletonModule],
+  imports: [ButtonModule, CheckboxModule, FormsModule, MessageModule, NgTemplateOutlet, RouterLink, SelectModule, SkeletonModule],
   styles: [`
     .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; max-width: 52rem; }
+    .habit { gap: 0.6rem; }
+    .habit label { cursor: pointer; }
+    .habit.done label { color: var(--p-text-muted-color); text-decoration: line-through; }
+    .streak { font-size: 0.8rem; color: var(--p-text-muted-color); white-space: nowrap; }
 
     .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
     h2 { margin: 0; font-size: 1.35rem; }
@@ -167,7 +173,38 @@ interface TaskSectionView {
             </section>
           }
 
-          @for (block of taskSections().slice(1); track block.key) {
+          @for (block of taskSections().slice(1, 2); track block.key) {
+            @if (block.section.total) {
+              <ng-container [ngTemplateOutlet]="tasks" [ngTemplateOutletContext]="{ $implicit: block }" />
+            }
+          }
+
+          @if (view.habits?.total) {
+            <section aria-labelledby="today-habits">
+              <h3 id="today-habits">Hábitos ({{ view.habits!.total }})</h3>
+              <ul>
+                @for (habit of view.habits!.items; track habit.id) {
+                  <li class="row habit" [class.done]="habit.doneToday">
+                    <p-checkbox [binary]="true" [ngModel]="habit.doneToday" [disabled]="store.busy().has(habit.id)"
+                      (onChange)="store.toggleHabit(habit.id, $event.checked)"
+                      [inputId]="'habit-' + habit.id" [ariaLabel]="'Cumplido hoy: ' + habit.name" />
+                    <i [class]="habitIcon(habit.icon)" [style.color]="habitColor(habit.color)" aria-hidden="true"></i>
+                    <label class="body title" [for]="'habit-' + habit.id">{{ habit.name }}</label>
+                    @if (habit.currentStreak > 0) {
+                      <span class="streak" [title]="'Racha de ' + habit.currentStreak + (habit.currentStreak === 1 ? ' día' : ' días')">
+                        <i class="pi pi-bolt"></i> {{ habit.currentStreak }}
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (view.habits!.total > view.habits!.items.length) {
+                <p class="more">… y {{ view.habits!.total - view.habits!.items.length }} más en <a routerLink="/app/habitos">Hábitos</a></p>
+              }
+            </section>
+          }
+
+          @for (block of taskSections().slice(2); track block.key) {
             @if (block.section.total) {
               <ng-container [ngTemplateOutlet]="tasks" [ngTemplateOutletContext]="{ $implicit: block }" />
             }
@@ -319,6 +356,14 @@ export class TodayPage implements OnInit {
       ? `El calendario no se sincroniza ${since}: vuelve a conectarlo en Configuración.`
       : `El calendario no se sincroniza ${since}.`;
   });
+
+  protected habitIcon(icon: string | null): string {
+    return icon ? areaIconClass(icon) : 'pi pi-check-circle';
+  }
+
+  protected habitColor(color: string | null): string | null {
+    return areaHex(color);
+  }
 
   async ngOnInit(): Promise<void> {
     // Se pide al entrar: tras cerrar sesión y entrar con otra cuenta, la vista anterior no vale.
