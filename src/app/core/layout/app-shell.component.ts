@@ -13,6 +13,7 @@ import { OfflineBannerComponent } from '../../shared/components/mobile/offline-b
 import { haptic } from '../utils/haptic';
 import { CommandPaletteComponent } from '../../shared/components/command-palette.component';
 import { CommandPaletteService } from '../services/command-palette.service';
+import { InboxCountStore } from '../stores/inbox-count.store';
 
 interface NavItem {
   path: string;
@@ -90,6 +91,22 @@ interface NavItem {
       &:hover { background: var(--synap-nav-hover-bg); color: var(--synap-nav-text-active); }
       &.active { background: var(--synap-nav-active-bg); color: var(--synap-nav-text-active); font-weight: 600; }
     }
+
+    /* Pendientes de la bandeja junto a su enlace (specs/bandeja «Contador en la navegación»). */
+    .count {
+      margin-left: auto;
+      min-width: 1.35rem;
+      padding: 0 0.4rem;
+      border-radius: 999px;
+      background: var(--p-primary-color);
+      color: var(--p-primary-contrast-color);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.35rem;
+      text-align: center;
+    }
+    .bottom-link { position: relative; }
+    .bottom-link .count { position: absolute; top: 0.2rem; left: calc(50% + 0.4rem); margin: 0; min-width: 1.1rem; line-height: 1.1rem; font-size: 0.62rem; }
 
     .sidebar-spacer { flex: 1; }
 
@@ -232,6 +249,9 @@ interface NavItem {
         <a class="nav-link" [routerLink]="item.path" routerLinkActive="active">
           <i [class]="item.icon"></i>
           {{ item.label }}
+          @if (item.path === inboxNav.path && inboxCount.count() > 0) {
+            <span class="count" [attr.aria-label]="inboxCount.count() + ' pendientes'">{{ inboxCount.count() }}</span>
+          }
         </a>
       }
 
@@ -290,6 +310,9 @@ interface NavItem {
         [attr.aria-expanded]="moreOpen()" (click)="moreOpen.set(true)">
         <i class="pi pi-ellipsis-h"></i>
         Más
+        @if (inboxCount.count() > 0) {
+          <span class="count" [attr.aria-label]="inboxCount.count() + ' pendientes en la bandeja'">{{ inboxCount.count() }}</span>
+        }
       </button>
     </nav>
 
@@ -306,6 +329,9 @@ interface NavItem {
             <a class="synap-sheet-button" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
               <i [class]="item.icon"></i>
               {{ item.label }}
+              @if (item.path === inboxNav.path && inboxCount.count() > 0) {
+                <span class="count">{{ inboxCount.count() }}</span>
+              }
             </a>
           }
           <button type="button" class="synap-sheet-button synap-sheet-danger" (click)="moreOpen.set(false); logout()">
@@ -340,14 +366,21 @@ export class AppShellComponent {
   protected readonly settingsNav: NavItem = { path: '/app/settings', label: 'Configuración', icon: 'pi pi-cog' };
   /** El árbol vive dentro de la sección «Ámbitos», no en el panel (ambitos-y-tareas design.md D7). */
   protected readonly areasNav: NavItem = { path: '/app/ambitos', label: 'Ámbitos', icon: 'pi pi-sitemap' };
-  /** Hoy · Notas · Ámbitos · Asistente · Recordatorios · Calendario. */
-  protected readonly sideNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, ...this.mainNav.slice(2)];
+  /** La bandeja de entrada y la revisión semanal (bandeja-y-revision-semanal D6). */
+  protected readonly inboxNav: NavItem = { path: '/app/bandeja', label: 'Bandeja', icon: 'pi pi-inbox' };
+  protected readonly reviewNav: NavItem = { path: '/app/revision', label: 'Revisión semanal', icon: 'pi pi-check-circle' };
+  /** Hoy · Bandeja · Notas · Ámbitos · Asistente · Recordatorios · Calendario · Revisión semanal. */
+  protected readonly sideNav: NavItem[] = [
+    this.mainNav[0], this.inboxNav, this.mainNav[1], this.areasNav, ...this.mainNav.slice(2), this.reviewNav,
+  ];
   /**
    * Pestañas de la barra inferior: Hoy · Notas · Ámbitos · Asistente, con el «+» tras las dos
    * primeras; el resto va a la hoja «Más» (movil-app-instalada D6, vista-hoy D8).
    */
   protected readonly tabNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, this.mainNav[2]];
-  protected readonly moreNav: NavItem[] = [this.mainNav[3], this.mainNav[4], this.settingsNav];
+  /** En móvil la bandeja y la revisión van a «Más», que lleva el contador de la bandeja. */
+  protected readonly moreNav: NavItem[] = [this.inboxNav, this.reviewNav, this.mainNav[3], this.mainNav[4], this.settingsNav];
+  protected readonly inboxCount = inject(InboxCountStore);
   protected readonly moreOpen = signal(false);
 
   /**
@@ -375,6 +408,13 @@ export class AppShellComponent {
 
   constructor() {
     inject(MobileUxService).start(inject(DestroyRef));
+    void this.inboxCount.refresh();
+  }
+
+  /** Al volver a la pestaña: una captura de Telegram o del Atajo pudo llegar mientras tanto. */
+  @HostListener('document:visibilitychange')
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') void this.inboxCount.refresh();
   }
 
   /** «+» de la barra: el mismo formulario que el atajo «n». */
@@ -412,6 +452,7 @@ export class AppShellComponent {
   logout(): void {
     // El árbol es del usuario que sale: el siguiente en este dispositivo no debe verlo.
     this.areasStore.reset();
+    this.inboxCount.reset();
     this.palette.close();
     this.authStore.logout();
     void this.router.navigate(['/auth/login']);

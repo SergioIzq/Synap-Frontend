@@ -23,6 +23,7 @@ import { formatDateTime } from '../../../core/utils/dates';
 import { AccountSettingsComponent } from '../components/account-settings.component';
 import { MemorySettingsComponent } from '../components/memory-settings.component';
 import { BriefingSettingsComponent } from '../components/briefing-settings.component';
+import { WeeklyReviewSettingsComponent } from '../components/weekly-review-settings.component';
 import { CalendarSettingsComponent } from '../components/calendar-settings.component';
 import { TelegramSettingsComponent } from '../components/telegram-settings.component';
 
@@ -58,6 +59,7 @@ interface ModelOption {
     CalendarSettingsComponent,
     TelegramSettingsComponent,
     BriefingSettingsComponent,
+    WeeklyReviewSettingsComponent,
   ],
   styles: [`
     /*
@@ -315,6 +317,18 @@ interface ModelOption {
             Lo que tienes por delante cada mañana, sin tener que preguntarlo. Llega por Telegram.
           </p>
           <app-briefing-settings />
+        </p-card>
+
+        <!-- ─── Revisión semanal ─────────────────────────────────────── -->
+        <p-card id="revision-semanal">
+          <div class="section-header">
+            <i class="pi pi-check-circle"></i>
+            <h3>Revisión semanal</h3>
+          </div>
+          <p class="section-description">
+            Un recordatorio para repasar la semana: la bandeja, lo vencido, lo que viene y las notas en marcha.
+          </p>
+          <app-weekly-review-settings />
         </p-card>
 
         <!-- ─── Calendario ───────────────────────────────────────────── -->

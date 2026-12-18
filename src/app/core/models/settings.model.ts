@@ -46,9 +46,21 @@ export interface CalendarSettings {
   connection: CalendarConnectionStatus | null;
 }
 
+/**
+ * El bloque «weeklyReview» de GET /api/settings (specs/revision-semanal «Aviso semanal por
+ * Telegram»). `day` va de 0 (domingo) a 6 (sábado), como `Date.getDay()`.
+ */
+export interface WeeklyReviewSettings {
+  enabled: boolean;
+  day: number | null;
+  hour: number | null;
+  canBeDelivered: boolean;
+}
+
 export interface UserSettings {
   email: string;
   ai: AiSettings;
   briefing: BriefingSettings;
   calendar?: CalendarSettings;
+  weeklyReview?: WeeklyReviewSettings;
 }

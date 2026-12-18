@@ -9,6 +9,7 @@ import {
   CalendarSettings,
   LlmModel,
   UserSettings,
+  WeeklyReviewSettings,
 } from '../../models';
 
 @Injectable({ providedIn: 'root' })
@@ -20,7 +21,14 @@ export class SettingsService {
   get(): Observable<UserSettings> {
     return this.http
       .get<ApiResult<UserSettings>>(this.apiUrl)
-      .pipe(map((res) => ({ ...res.value, ai: normalizeAi(res.value.ai), briefing: normalizeBriefing(res.value.briefing) })));
+      .pipe(
+        map((res) => ({
+          ...res.value,
+          ai: normalizeAi(res.value.ai),
+          briefing: normalizeBriefing(res.value.briefing),
+          weeklyReview: normalizeWeeklyReview(res.value.weeklyReview),
+        })),
+      );
   }
 
   saveGroqKey(apiKey: string): Observable<AiSettings> {
@@ -44,6 +52,13 @@ export class SettingsService {
     return this.http
       .put<ApiResult<BriefingSettings>>(`${this.apiUrl}/briefing`, { enabled, hour })
       .pipe(map((res) => normalizeBriefing(res.value)));
+  }
+
+  /** El aviso de la revisión semanal: día de 0 (domingo) a 6 (sábado) y hora local (specs/revision-semanal). */
+  setWeeklyReview(enabled: boolean, day: number | null, hour: number | null): Observable<WeeklyReviewSettings> {
+    return this.http
+      .put<ApiResult<WeeklyReviewSettings>>(`${this.apiUrl}/weekly-review`, { enabled, day, hour })
+      .pipe(map((res) => normalizeWeeklyReview(res.value)));
   }
 
   /** Sends the briefing now; it does not consume the day's automatic one (specs/briefing). */
@@ -111,5 +126,15 @@ function normalizeAi(ai: AiSettings): AiSettings {
     groqKeyMasked: ai.groqKeyMasked ?? null,
     groqKeyUpdatedAt: ai.groqKeyUpdatedAt ?? null,
     groqModel: ai.groqModel ?? null,
+  };
+}
+
+/** Una API sin el bloque «weeklyReview» se lee como aviso apagado. */
+function normalizeWeeklyReview(settings: WeeklyReviewSettings | undefined): WeeklyReviewSettings {
+  return {
+    enabled: settings?.enabled ?? false,
+    day: settings?.day ?? null,
+    hour: settings?.hour ?? null,
+    canBeDelivered: settings?.canBeDelivered ?? false,
   };
 }
