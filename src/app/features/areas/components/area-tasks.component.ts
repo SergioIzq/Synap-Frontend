@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { ButtonModule } from 'primeng/button';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import {
@@ -19,6 +20,7 @@ import {
 import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 import { ConfirmationService } from 'primeng/api';
 import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
+import { ApplyTemplateDialogComponent } from './apply-template-dialog.component';
 import { TaskQuickCreateComponent } from './task-quick-create.component';
 
 /**
@@ -32,6 +34,8 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ApplyTemplateDialogComponent,
+    ButtonModule,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -56,6 +60,7 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       h3 { margin: 0; font-size: 1rem; }
     }
 
+    .from-template { margin: -0.5rem 0 0.5rem; }
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
     .switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
 
@@ -186,6 +191,10 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
 
     @if (canAdd()) {
       <app-task-quick-create />
+      <div class="from-template">
+        <p-button label="Desde plantilla" icon="pi pi-clone" size="small" severity="secondary" [text]="true" (onClick)="templates.open()" />
+      </div>
+      <app-apply-template-dialog #templates />
     }
 
     @if (store.tasks().length === 0 && !store.loading()) {

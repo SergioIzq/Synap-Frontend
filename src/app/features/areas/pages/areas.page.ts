@@ -36,6 +36,17 @@ type Tab = 'active' | 'archived';
       h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
     }
 
+    .templates {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0;
+      font-size: 0.85rem;
+      color: var(--p-primary-color);
+      text-decoration: none;
+      &:hover { text-decoration: underline; }
+    }
+
     .panel {
       padding: 0.5rem;
       border: 1px solid var(--p-content-border-color);
@@ -92,6 +103,7 @@ type Tab = 'active' | 'archived';
         (ngModelChange)="setTab($event)"
         aria-label="Vista"
       />
+      <a class="templates" routerLink="/app/plantillas"><i class="pi pi-clone" aria-hidden="true"></i> Plantillas</a>
     </div>
 
     @if (store.error(); as error) {

@@ -3,6 +3,7 @@ import { of, throwError } from 'rxjs';
 import { TaskSummary, compareTasks, isOverdue } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
 import { TaskService } from '../../../core/services/api/task.service';
+import { TaskTemplateService } from '../../../core/services/api/task-template.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AreaTasksStore } from './area-tasks.store';
 import { AreasStore } from './areas.store';
@@ -17,20 +18,24 @@ describe('AreaTasksStore', () => {
   let store: AreaTasksStore;
   let areaService: { tasks: ReturnType<typeof vi.fn> };
   let taskService: Record<'setStatus' | 'create' | 'get' | 'updateItem', ReturnType<typeof vi.fn>>;
+  let templateService: { apply: ReturnType<typeof vi.fn> };
+  let refreshCounters: ReturnType<typeof vi.fn>;
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     localStorage.clear();
     areaService = { tasks: vi.fn(() => of([task('a'), task('b', { status: 'done' })])) };
     taskService = { setStatus: vi.fn(), create: vi.fn(), get: vi.fn(), updateItem: vi.fn() };
+    templateService = { apply: vi.fn(() => of(3)) };
+    refreshCounters = vi.fn(() => Promise.resolve());
     notifications = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         AreaTasksStore,
         { provide: AreaService, useValue: areaService },
-        { provide: TaskService, useValue: taskService },
+        { provide: TaskService, useValue: taskService }, { provide: TaskTemplateService, useValue: templateService },
         { provide: NotificationService, useValue: notifications },
-        { provide: AreasStore, useValue: { refreshCounters: vi.fn(() => Promise.resolve()) } },
+        { provide: AreasStore, useValue: { refreshCounters } },
       ],
     });
     store = TestBed.inject(AreaTasksStore);
@@ -57,6 +62,28 @@ describe('AreaTasksStore', () => {
     expect(isOverdue(task('x'), '2026-12-03')).toBe(false);
   });
 
+  it('usa una plantilla en el elemento, avisa de cuántas creó y recarga lista y contadores', async () => {
+    await store.load('web');
+    areaService.tasks.mockClear();
+
+    await store.applyTemplate('viaje', '2027-03-10');
+
+    expect(templateService.apply).toHaveBeenCalledWith('viaje', 'web', '2027-03-10');
+    expect(notifications.success).toHaveBeenCalledWith('Se han creado 3 tareas');
+    expect(areaService.tasks).toHaveBeenCalledOnce();
+    expect(refreshCounters).toHaveBeenCalledOnce();
+  });
+
+  it('si la plantilla falla, lanza el mensaje y no recarga nada', async () => {
+    await store.load('web');
+    areaService.tasks.mockClear();
+    templateService.apply.mockReturnValue(throwError(() => new Error('x')));
+
+    await expect(store.applyTemplate('viaje', '2027-03-10')).rejects.toThrow('No se pudieron crear las tareas.');
+    expect(areaService.tasks).not.toHaveBeenCalled();
+    expect(notifications.success).not.toHaveBeenCalled();
+  });
+
   it('groups the loaded tasks by status', async () => {
     await store.load('web');
 
@@ -73,7 +100,7 @@ describe('AreaTasksStore', () => {
       providers: [
         AreaTasksStore,
         { provide: AreaService, useValue: areaService },
-        { provide: TaskService, useValue: taskService },
+        { provide: TaskService, useValue: taskService }, { provide: TaskTemplateService, useValue: templateService },
         { provide: NotificationService, useValue: notifications },
         { provide: AreasStore, useValue: { refreshCounters: vi.fn() } },
       ],
