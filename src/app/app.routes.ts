@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import type { JournalPage } from './features/journal/pages/journal.page';
+import type { TaskTemplatesPage } from './features/areas/pages/task-templates.page';
 
 export const routes: Routes = [
   {
@@ -17,6 +18,12 @@ export const routes: Routes = [
         // La página de inicio (specs/vista-hoy «Página Hoy como inicio»).
         path: 'hoy',
         loadComponent: () => import('./features/today/pages/today.page').then((m) => m.TodayPage),
+      },
+      {
+        // Las plantillas de tareas (specs/plantillas-tareas); se llega desde «Ámbitos».
+        path: 'plantillas',
+        canDeactivate: [(page: TaskTemplatesPage) => page.canLeave()],
+        loadComponent: () => import('./features/areas/pages/task-templates.page').then((m) => m.TaskTemplatesPage),
       },
       {
         // La bandeja de entrada (specs/bandeja) y la revisión semanal (specs/revision-semanal).

@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AreaService } from '../../../core/services/api/area.service';
 import { TaskService } from '../../../core/services/api/task.service';
+import { TaskTemplateService } from '../../../core/services/api/task-template.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import {
@@ -63,6 +64,7 @@ export function nextOccurrenceOf(task: TaskSummary, change: TaskStatusChange): T
 export class AreaTasksStore {
   private readonly areaService = inject(AreaService);
   private readonly taskService = inject(TaskService);
+  private readonly templateService = inject(TaskTemplateService);
   private readonly areasStore = inject(AreasStore);
   private readonly notifications = inject(NotificationService);
   private readonly sound = inject(CompletionSoundService);
@@ -137,6 +139,23 @@ export class AreaTasksStore {
     } finally {
       this._saving.set(false);
     }
+  }
+
+  /**
+   * Crea todas las tareas de una plantilla a partir de una fecha (specs/plantillas-tareas). Lanza con
+   * un mensaje en español si falla, para enseñarlo en el diálogo.
+   */
+  async applyTemplate(templateId: string, date: string): Promise<void> {
+    const areaId = this._areaId();
+    if (!areaId) return;
+    let created: number;
+    try {
+      created = await firstValueFrom(this.templateService.apply(templateId, areaId, date));
+    } catch (err) {
+      throw new Error(apiErrorMessage(err, 'No se pudieron crear las tareas.'));
+    }
+    this.notifications.success(created === 1 ? 'Se ha creado 1 tarea' : `Se han creado ${created} tareas`);
+    await Promise.all([this.load(areaId), this.areasStore.refreshCounters()]);
   }
 
   /** Borra una tarea desde la lista (deslizar en el móvil) y recarga la lista y los contadores. */
