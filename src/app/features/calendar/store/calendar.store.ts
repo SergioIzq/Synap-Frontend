@@ -156,6 +156,12 @@ export class CalendarStore {
     await Promise.all([this.loadCalendarEvents(from, to), this.loadTasks(from, to)]);
   }
 
+  /** Vuelve a leer los eventos visibles, p. ej. tras mover un bloque de tiempo. */
+  async refreshEvents(): Promise<void> {
+    const range = this._range();
+    if (range) await this.loadCalendarEvents(range.from, range.to);
+  }
+
   private async loadCalendarEvents(from: Date, to: Date): Promise<void> {
     try {
       const res = await firstValueFrom(this.service.listEvents(from, to));

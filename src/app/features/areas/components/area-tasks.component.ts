@@ -17,6 +17,7 @@ import {
   isOverdue,
   todayIso,
 } from '../../../core/models';
+import { TimeBlockActions } from '../../calendar/services/time-block-actions.service';
 import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 import { ConfirmationService } from 'primeng/api';
 import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
@@ -308,12 +309,14 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
 export class AreaTasksComponent {
   protected readonly store = inject(AreaTasksStore);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly timeBlocks = inject(TimeBlockActions);
 
   /** Deslizar una tarea en el móvil: la misma confirmación que en su detalle (specs/experiencia-movil). */
-  protected confirmDelete(task: TaskSummary): void {
+  protected async confirmDelete(task: TaskSummary): Promise<void> {
+    const blocks = await this.timeBlocks.deleteTaskWarning(task.id);
     this.confirmation.confirm({
       header: 'Eliminar tarea',
-      message: `«${task.title}» y su checklist se eliminarán definitivamente. Sus recordatorios se conservan sin enlace. ¿Continuar?`,
+      message: `«${task.title}» y su checklist se eliminarán definitivamente. Sus recordatorios se conservan sin enlace.${blocks} ¿Continuar?`,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',

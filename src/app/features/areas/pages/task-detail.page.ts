@@ -41,6 +41,8 @@ import { wideHost } from '../../../core/utils/wide-host';
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
+import { TaskBlocksComponent } from '../../calendar/components/task-blocks.component';
+import { TimeBlockActions } from '../../calendar/services/time-block-actions.service';
 import { announceStatusChange } from '../store/area-tasks.store';
 import { AreasStore } from '../store/areas.store';
 
@@ -71,6 +73,7 @@ import { AreasStore } from '../store/areas.store';
     SelectButtonModule,
     SelectModule,
     SkeletonModule,
+    TaskBlocksComponent,
     TextareaModule,
   ],
   styles: [`
@@ -85,7 +88,7 @@ import { AreasStore } from '../store/areas.store';
     .side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
     .side .fields { grid-template-columns: 1fr; margin-top: 0; }
     .side .danger-zone { margin-top: 0; }
-    .side app-note-reminders { display: block; }
+    .side app-note-reminders, .side app-task-blocks { display: block; }
     textarea.tall { min-height: 12rem; }
 
     nav.crumbs {
@@ -215,6 +218,7 @@ import { AreasStore } from '../store/areas.store';
       </ng-template>
 
       <ng-template #sideBlocks>
+        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [done]="t.status === 'done'" />
         <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
 
         <div class="danger-zone">
@@ -313,6 +317,7 @@ export class TaskDetailPage {
   private readonly notifications = inject(NotificationService);
   private readonly sound = inject(CompletionSoundService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly timeBlocks = inject(TimeBlockActions);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -539,12 +544,13 @@ export class TaskDetailPage {
   }
 
   /** specs/web-experience «Borrado de tarea cancelado». */
-  protected confirmDelete(): void {
+  protected async confirmDelete(): Promise<void> {
     const t = this.task();
     if (!t) return;
+    const blocks = await this.timeBlocks.deleteTaskWarning(t.id);
     this.confirmation.confirm({
       header: 'Eliminar tarea',
-      message: `«${t.title}» y su checklist se eliminarán definitivamente. Sus recordatorios se conservan sin enlace. ¿Continuar?`,
+      message: `«${t.title}» y su checklist se eliminarán definitivamente. Sus recordatorios se conservan sin enlace.${blocks} ¿Continuar?`,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',

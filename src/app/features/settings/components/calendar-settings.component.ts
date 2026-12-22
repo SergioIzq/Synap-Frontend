@@ -141,8 +141,8 @@ import { AreasStore } from '../../areas/store/areas.store';
         </div>
       } @else {
         <p class="intro">
-          Conecta tu calendario CalDAV y Synap sabrá qué tienes cada día. Solo lo lee: no guarda ningún evento ni los
-          indexa, y nunca escribe en él.
+          Conecta tu calendario CalDAV y Synap sabrá qué tienes cada día. Lee tus eventos y solo escribe los
+          bloques de tiempo que tú reserves para una tarea: los crea, los mueve o los borra cuando se lo pides.
         </p>
 
         <form [formGroup]="form" (ngSubmit)="connectCalDav()">

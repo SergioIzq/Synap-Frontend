@@ -12,10 +12,11 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Calendar as FullCalendar, EventClickArg } from '@fullcalendar/core';
+import { Calendar as FullCalendar, EventApi, EventClickArg } from '@fullcalendar/core';
 import esLocale from '@fullcalendar/core/locales/es';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import luxon3Plugin from '@fullcalendar/luxon3';
 import { ButtonModule } from 'primeng/button';
@@ -29,6 +30,8 @@ import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
 import { TaskSummary, areaHex, isOverdue, todayIso } from '../../../core/models';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { TimeBlockActions } from '../services/time-block-actions.service';
+import { TimeBlockDialogComponent } from './time-block-dialog.component';
 
 const MOBILE_BREAKPOINT = 768;
 
@@ -38,7 +41,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
   selector: 'app-calendar-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectModule, SelectButtonModule, SkeletonModule, ToggleSwitchModule],
+  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectModule, SelectButtonModule, SkeletonModule, TimeBlockDialogComponent, ToggleSwitchModule],
   styles: [`
     :host { display: block; }
 
@@ -117,6 +120,13 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     }
     :host ::ng-deep .synap-task--overdue .fc-event-title,
     :host ::ng-deep .synap-task--overdue .fc-list-event-title a { color: var(--p-red-500, #ef4444) !important; font-weight: 600; }
+
+    /* Bloques de tiempo: además del color de su calendario, un reloj y un borde doble. */
+    :host ::ng-deep .synap-block { border-left: 5px double var(--p-text-color) !important; }
+    :host ::ng-deep .synap-block .fc-event-title::before,
+    :host ::ng-deep .synap-block .fc-list-event-title a::before { content: '⏱ '; }
+    :host ::ng-deep .synap-block--done .fc-event-title,
+    :host ::ng-deep .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
     :host ::ng-deep .fc-list-event-title { overflow-wrap: anywhere; }
 
     .cal-toggle {
@@ -178,6 +188,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       .panel-head { display: flex; align-items: flex-start; gap: 0.5rem; }
       h4 { flex: 1; margin: 0.25rem 0 0.5rem; font-size: 1.05rem; }
       .meta { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--p-text-muted-color); }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
       .desc { font-size: 0.9rem; margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
       @media (min-width: 768px) {
@@ -302,8 +313,24 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
           @if (ev.description) {
             <p class="desc">{{ ev.description }}</p>
           }
+          @if (ev.block; as block) {
+            @if (ev.recurring || ev.allDay) {
+              <p class="meta">Para cambiarlo, hazlo en tu aplicación de calendario.</p>
+            }
+            <div class="actions">
+              <p-button label="Abrir tarea" icon="pi pi-check-square" size="small" [routerLink]="['/app/tareas', block.taskId]" />
+              @if (block.movable) {
+                <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block.eventId)" />
+              }
+              @if (!ev.recurring) {
+                <p-button label="Quitar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="removeBlock(ev, block.eventId)" />
+              }
+            </div>
+          }
         </div>
       }
+
+      <app-time-block-dialog (changed)="blocksChanged()" />
     </div>
   `,
 })
@@ -312,6 +339,10 @@ export class CalendarViewComponent implements OnDestroy {
 
   protected readonly store = inject(CalendarStore);
   private readonly router = inject(Router);
+  private readonly timeBlocks = inject(TimeBlockActions);
+  private readonly blockDialog = viewChild.required(TimeBlockDialogComponent);
+  /** Bloques arrastrados que aún se están guardando: no pueden volver a arrastrarse. */
+  private readonly savingBlocks = new Set<string>();
 
   protected fc: FullCalendar | null = null;
   private readonly fcReady = signal(false);
@@ -387,7 +418,7 @@ export class CalendarViewComponent implements OnDestroy {
     const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
 
     this.fc = new FullCalendar(el, {
-      plugins: [dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin],
+      plugins: [dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin, interactionPlugin],
       locale: esLocale,
       initialView: isMobile ? 'listWeek' : 'timeGridWeek',
       timeZone: browserTimezone() ?? 'local',
@@ -402,6 +433,13 @@ export class CalendarViewComponent implements OnDestroy {
       eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       allDayText: 'Todo el día',
       noEventsText: 'Sin eventos en estas fechas',
+      // Nada se arrastra salvo los bloques que toFcEvent habilita, en pasos de 15 minutos.
+      editable: false,
+      snapDuration: '00:15:00',
+      // Ni a la franja de todo el día ni mientras se guarda el cambio anterior.
+      eventAllow: (span, event) => !span.allDay && !this.savingBlocks.has(event?.extendedProps['blockId'] as string),
+      eventDrop: (arg) => void this.saveDragged(arg.event, arg.revert),
+      eventResize: (arg) => void this.saveDragged(arg.event, arg.revert),
       eventDidMount: (arg) => {
         const color = arg.event.extendedProps['taskColor'] as string | undefined;
         if (color) arg.el.style.setProperty('--task-color', color);
@@ -435,6 +473,37 @@ export class CalendarViewComponent implements OnDestroy {
       });
       this.resizeObserver.observe(el);
     }
+  }
+
+  /** Guarda un bloque soltado en otra hora; si no se puede, vuelve a donde estaba. */
+  protected async saveDragged(event: Pick<EventApi, 'start' | 'end' | 'extendedProps'>, revert: () => void): Promise<void> {
+    const id = event.extendedProps['blockId'] as string;
+    const start = event.start!;
+    this.selectedEvent.set(null);
+    this.savingBlocks.add(id);
+    try {
+      // Un evento sin fin se pinta con una hora, la duración por defecto de FullCalendar.
+      if (!(await this.timeBlocks.move(id, start, event.end ?? new Date(start.getTime() + 3_600_000)))) revert();
+      await this.store.refreshEvents();
+    } finally {
+      this.savingBlocks.delete(id);
+    }
+  }
+
+  protected moveBlock(event: CalendarEventDto, eventId: string): void {
+    this.blockDialog().openMove(
+      { eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
+      event.title,
+    );
+  }
+
+  protected async removeBlock(event: CalendarEventDto, eventId: string): Promise<void> {
+    if (await this.timeBlocks.confirmRemove(eventId, event.title)) this.blocksChanged();
+  }
+
+  protected blocksChanged(): void {
+    this.selectedEvent.set(null);
+    void this.store.refreshEvents();
   }
 
   private teardown(): void {
@@ -513,7 +582,8 @@ export function toFcTask(task: TaskSummary, today: string): object {
   };
 }
 
-function toFcEvent(e: CalendarEventDto): object {
+export function toFcEvent(e: CalendarEventDto): object {
+  const movable = e.block?.movable ?? false;
   return {
     id: e.id,
     title: e.title,
@@ -522,5 +592,9 @@ function toFcEvent(e: CalendarEventDto): object {
     allDay: e.allDay,
     backgroundColor: e.color,
     borderColor: e.color,
+    startEditable: movable,
+    durationEditable: movable,
+    classNames: e.block ? ['synap-block', ...(e.block.taskDone ? ['synap-block--done'] : [])] : [],
+    extendedProps: { blockId: e.block?.eventId },
   };
 }
