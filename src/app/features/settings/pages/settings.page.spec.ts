@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { AuthService } from '../../../core/services/api/auth.service';
 import { AccountService } from '../../../core/services/api/account.service';
@@ -28,7 +28,7 @@ const MODELS: LlmModel[] = [
 const HINT = 'solo responde preguntas';
 
 describe('SettingsPage', () => {
-  let settingsService: { get: ReturnType<typeof vi.fn>; listModels: ReturnType<typeof vi.fn> };
+  let settingsService: Record<'get' | 'listModels' | 'aiUsage', ReturnType<typeof vi.fn>>;
 
   async function render(ai: AiSettings) {
     settingsService.get.mockReturnValue(of({ email: 'a@b.c', ai }));
@@ -44,7 +44,7 @@ describe('SettingsPage', () => {
   const text = (fixture: Awaited<ReturnType<typeof render>>) => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
-    settingsService = { get: vi.fn(), listModels: vi.fn(() => of(MODELS)) };
+    settingsService = { get: vi.fn(), listModels: vi.fn(() => of(MODELS)), aiUsage: vi.fn(() => of({ day: '2026-12-22', requests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, models: [] })) };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -58,6 +58,23 @@ describe('SettingsPage', () => {
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warn: vi.fn() } },
       ],
     });
+  });
+
+  it('muestra el consumo solo con una clave guardada', async () => {
+    expect(text(await render(NO_KEY))).not.toContain('Consumo de hoy');
+    expect(settingsService.aiUsage).not.toHaveBeenCalled();
+
+    expect(text(await render(WITH_KEY))).toContain('Consumo de hoy');
+  });
+
+  it('si el consumo no se puede cargar, la clave y el modelo se pueden seguir cambiando', async () => {
+    settingsService.aiUsage.mockReturnValue(throwError(() => new Error('500')));
+
+    const fixture = await render(WITH_KEY);
+
+    expect(text(fixture)).toContain('No se ha podido cargar el consumo');
+    expect(text(fixture)).toContain('Cambiar');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#model-select')).not.toBeNull();
   });
 
   it('shows the Memoria section even without a Groq key', async () => {
