@@ -7,10 +7,10 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export const THEME_STORAGE_KEY = 'synap.theme';
 export const DARK_CLASS = 'app-dark';
 /**
- * <meta name="theme-color">: el fondo de la cabecera móvil (--synap-mobile-header-bg), para que la
+ * <meta name="theme-color">: el fondo de la cabecera móvil (--synap-page-bg), para que la
  * barra de estado del sistema y la cabecera se vean como una sola pieza, como en Kash.
  */
-export const THEME_COLOR = { light: '#1e1b4b', dark: '#0f0c29' } as const;
+export const THEME_COLOR = { light: '#eeeef6', dark: '#131122' } as const;
 
 /**
  * Light/dark/system preference, remembered per device (mobile-and-ux-polish design.md

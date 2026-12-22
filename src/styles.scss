@@ -10,41 +10,38 @@
 }
 
 /*
- * Synap's own design tokens - the only place in the app with literal colors (besides the logo
- * SVG). Components use these or PrimeNG's --p-* tokens, so light and dark come from the same
- * code: `.app-dark` on <html> (set by ThemeService, and by the inline script in index.html
- * before Angular boots) flips both these and PrimeNG's own tokens (darkModeSelector).
+ * Los tokens propios de Synap. Los colores de superficie, texto y marca salen de los tokens --p-* de
+ * PrimeNG (core/theme.ts); aquí solo se repite el fondo, que se ve antes de que arranque Angular.
+ * `.app-dark` en <html> (ThemeService y el script de index.html) cambia ambos a la vez.
  */
 :root {
-  --synap-page-bg: #f8fafc;
-  --synap-text: #334155;
-  --synap-code-bg: #f1f5f9;
+  color-scheme: light;
 
-  --synap-sidebar-bg: linear-gradient(160deg, #1e1b4b 0%, #312e81 100%);
-  /* Sólido e igual que <meta name="theme-color"> (ThemeService.THEME_COLOR): un degradado no casa
-     con la barra de estado de iOS y la cabecera se ve translúcida. */
-  --synap-mobile-header-bg: #1e1b4b;
-  --synap-sidebar-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-  --synap-sidebar-brand: #e0e7ff;
-  --synap-nav-text: rgba(255, 255, 255, 0.7);
-  --synap-nav-text-active: #ffffff;
-  --synap-nav-hover-bg: rgba(255, 255, 255, 0.08);
-  --synap-nav-active-bg: rgba(255, 255, 255, 0.12);
-
-  --synap-mobile-bar-bg: rgba(255, 255, 255, 0.92);
-  --synap-mobile-bar-border: #e2e8f0;
-  --synap-mobile-nav-text: #64748b;
-  --synap-mobile-nav-active: #4f46e5;
-
-  --synap-bubble-user-bg: #6366f1;
-  --synap-bubble-user-text: #ffffff;
-  --synap-warn: #f59e0b;
-
-  --synap-card-hover-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
-  --synap-auth-bg: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 40%, #ede9fe 100%);
-  /* Same gradient as the app icons (scripts/generate-icons.mjs). */
+  /* Igual que <meta name="theme-color"> (ThemeService.THEME_COLOR): la cabecera móvil y la barra de
+     estado de iOS son una sola pieza. */
+  --synap-page-bg: #eeeef6;
+  --synap-code-bg: #f3f3fa;
+  /* La tarjeta de una nota de código, oscura en los dos temas. */
+  --synap-code-card-bg: #1b1838;
+  --synap-overdue: #c4314b;
+  --synap-now: #ad4a06;
+  --synap-warn: #955400;
+  --synap-bubble-user-bg: #4f46e5;
+  --synap-card-hover-shadow: 0 6px 20px rgb(27 24 56 / 10%);
+  /* El mismo degradado que los iconos de la app (scripts/generate-icons.mjs). */
   --synap-brand-gradient: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%);
-  --synap-brand-glow: 0 12px 30px rgba(79, 70, 229, 0.35);
+
+  /* Los únicos tamaños de letra de la app: 13, 14, 16, 18, 24 y el título de página. */
+  --synap-text-xs: 0.8125rem;
+  --synap-text-sm: 0.875rem;
+  --synap-text-md: 1rem;
+  --synap-text-lg: 1.125rem;
+  --synap-text-xl: 1.5rem;
+  --synap-text-title: 2.875rem;
+
+  --synap-radius-control: 10px;
+  --synap-radius-card: 16px;
+  --synap-radius-pill: 999px;
 
   /* Self-hosted (@fontsource-variable, see angular.json) - no Google Fonts, works offline. */
   --synap-font-sans: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -56,27 +53,20 @@
   --synap-bottom-nav-h: 64px;
 }
 
+@media (max-width: 767px) {
+  :root { --synap-text-title: 2.375rem; }
+}
+
 .app-dark {
   color-scheme: dark;
 
-  /* Zinc, to match PrimeNG Aura's dark surfaces (cards, inputs). */
-  --synap-page-bg: #09090b;
-  --synap-text: #e4e4e7;
-  --synap-code-bg: #27272a;
-
-  --synap-sidebar-bg: linear-gradient(160deg, #0f0c29 0%, #1e1b4b 100%);
-  --synap-mobile-header-bg: #0f0c29;
-  --synap-sidebar-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
-
-  --synap-mobile-bar-bg: rgba(24, 24, 27, 0.92);
-  --synap-mobile-bar-border: #27272a;
-  --synap-mobile-nav-text: #a1a1aa;
-  --synap-mobile-nav-active: #a5b4fc;
-
-  --synap-bubble-user-bg: #4f46e5;
-
-  --synap-card-hover-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  --synap-auth-bg: linear-gradient(135deg, #09090b 0%, #1e1b4b 60%, #2e1065 100%);
+  --synap-page-bg: #131122;
+  --synap-code-bg: #131122;
+  --synap-code-card-bg: #0c0a18;
+  --synap-overdue: #ff8295;
+  --synap-now: #ffa05c;
+  --synap-warn: #f0ab3d;
+  --synap-card-hover-shadow: 0 6px 20px rgb(0 0 0 / 45%);
 }
 
 html, body {
@@ -85,7 +75,12 @@ html, body {
   height: 100%;
   font-family: var(--synap-font-sans);
   background-color: var(--synap-page-bg);
-  color: var(--synap-text);
+  color: var(--p-text-color);
+}
+
+:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
 }
 
 /* iOS zooms into any focused input under 16px - keep phones at 16px. */
@@ -105,16 +100,6 @@ a {
   display: none !important;
 }
 
-/* Page headings — features h2 */
-.page-heading,
-.features-page h2 {
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0 0 1.25rem;
-  color: var(--p-text-color);
-}
-
 /* Empty states shared by notes and assistant */
 .empty-block {
   display: flex;
@@ -126,14 +111,14 @@ a {
   color: var(--p-text-muted-color);
 
   > i {
-    font-size: 2rem;
+    font-size: var(--synap-text-xl);
     color: var(--p-primary-color);
     opacity: 0.8;
   }
 
-  h3 {
+  h2, h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--synap-text-lg);
     color: var(--p-text-color);
   }
 
@@ -141,7 +126,7 @@ a {
     margin: 0;
     max-width: 360px;
     line-height: 1.5;
-    font-size: 0.9rem;
+    font-size: var(--synap-text-sm);
   }
 }
 
@@ -150,8 +135,11 @@ a {
   line-height: 1.6;
 
   pre {
-    background: var(--synap-code-bg);
-    border-radius: var(--p-border-radius, 6px);
+    /* Siempre oscuro: el resaltado (github-dark) está hecho para eso. */
+    color-scheme: dark;
+    background: var(--synap-code-card-bg);
+    color: var(--p-text-color);
+    border-radius: var(--synap-radius-control);
     padding: 1rem;
     overflow-x: auto;
   }
@@ -189,15 +177,15 @@ a {
   --fc-now-indicator-color: var(--p-primary-color);
   --fc-highlight-color: color-mix(in srgb, var(--p-primary-color) 15%, transparent);
   --fc-event-text-color: #fff;
-  --fc-small-font-size: 0.75rem;
+  --fc-small-font-size: var(--synap-text-xs);
 
   font-family: var(--synap-font-sans);
-  font-size: 0.85rem;
+  font-size: var(--synap-text-sm);
   color: var(--p-text-color);
 
   a { color: inherit; text-decoration: none; }
 
-  .fc-scrollgrid { border-radius: var(--p-border-radius, 6px); overflow: hidden; }
+  .fc-scrollgrid { border-radius: var(--synap-radius-control); overflow: hidden; }
 
   /*
    * FullCalendar reserva hueco de scroll en la cabecera y en «Todo el día» para alinear columnas;
@@ -212,7 +200,7 @@ a {
   .fc-col-header-cell-cushion {
     padding: 0.5rem 0.25rem;
     font-weight: 600;
-    font-size: 0.78rem;
+    font-size: var(--synap-text-xs);
     text-transform: capitalize;
     color: var(--p-text-muted-color);
   }
@@ -222,15 +210,15 @@ a {
 
   .fc-timegrid-slot { height: 2.6em; }
   .fc-timegrid-slot-label-cushion,
-  .fc-timegrid-axis-cushion { font-size: 0.72rem; color: var(--p-text-muted-color); }
+  .fc-timegrid-axis-cushion { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
   .fc-timegrid-slot-minor { border-top-style: none; }
 
-  .fc-daygrid-day-number { padding: 0.35rem 0.5rem; font-size: 0.78rem; }
+  .fc-daygrid-day-number { padding: 0.35rem 0.5rem; font-size: var(--synap-text-xs); }
 
   .fc-event {
     border-radius: 5px;
     padding: 1px 3px;
-    font-size: 0.76rem;
+    font-size: var(--synap-text-xs);
     cursor: pointer;
     box-shadow: none;
   }
@@ -240,16 +228,53 @@ a {
 
   .fc-list { border: 0; }
   .fc-list-day-cushion {
-    font-size: 0.8rem;
+    font-size: var(--synap-text-xs);
     font-weight: 600;
-    text-transform: capitalize;
   }
+  .fc-list-day-cushion a { display: inline-block; }
+  .fc-list-day-cushion a::first-letter { text-transform: uppercase; }
   .fc-list-event td { padding: 0.6rem 0.75rem; }
   .fc-list-event-time { color: var(--p-text-muted-color); white-space: nowrap; }
+  /*
+   * Tareas: elementos de día completo con borde del color de su elemento y fondo suave, para
+   * distinguirlos de un evento; las hechas tachadas y las vencidas resaltadas (specs/tareas).
+   */
+  .synap-task {
+    background: color-mix(in srgb, var(--task-color, var(--p-text-muted-color)) 14%, var(--p-content-background)) !important;
+    border: 1px dashed var(--task-color, var(--p-text-muted-color)) !important;
+    border-left: 4px solid var(--task-color, var(--p-text-muted-color)) !important;
+    cursor: pointer;
+  }
+  .synap-task .fc-event-main,
+  .synap-task .fc-event-title,
+  .synap-task .fc-list-event-title a { color: var(--p-text-color) !important; }
+  .synap-task .fc-event-title::before,
+  .synap-task .fc-list-event-title a::before { content: '☐ '; }
+  .synap-task--done .fc-event-title,
+  .synap-task--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.65; }
+  .synap-task--done .fc-event-title::before,
+  .synap-task--done .fc-list-event-title a::before { content: '☑ '; }
+  .synap-task--recurring .fc-event-title::after,
+  .synap-task--recurring .fc-list-event-title a::after { content: ' ↻'; opacity: 0.7; }
+  .synap-task--overdue {
+    border-color: var(--synap-overdue) !important;
+    background: color-mix(in srgb, var(--synap-overdue) 9%, var(--p-content-background)) !important;
+  }
+  .synap-task--overdue .fc-event-title,
+  .synap-task--overdue .fc-list-event-title a { color: var(--synap-overdue) !important; font-weight: 600; }
+
+  /* Bloques de tiempo: además del color de su calendario, un reloj y un borde doble. */
+  .synap-block { border-left: 5px double var(--p-text-color) !important; }
+  .synap-block .fc-event-title::before,
+  .synap-block .fc-list-event-title a::before { content: '⏱ '; }
+  .synap-block--done .fc-event-title,
+  .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
+  .fc-list-event-title { overflow-wrap: anywhere; }
+
   .fc-list-empty { background: transparent; color: var(--p-text-muted-color); }
 
   .fc-more-link { font-weight: 600; color: var(--p-primary-color); }
-  .fc-popover { background: var(--p-content-background); border-color: var(--p-content-border-color); border-radius: var(--p-border-radius, 6px); }
+  .fc-popover { background: var(--p-content-background); border-color: var(--p-content-border-color); border-radius: var(--synap-radius-control); }
   .fc-popover-header { background: var(--p-content-hover-background); }
 }
 
@@ -347,18 +372,18 @@ a {
   justify-content: flex-end;
   gap: 0.5rem;
   padding-right: 1.25rem;
-  border-radius: var(--p-border-radius, 6px);
+  border-radius: var(--synap-radius-control);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--synap-text-sm);
   color: #fff;
-  background: var(--p-red-400);
+  background: var(--p-red-600);
   transition: background-color 120ms ease-out;
   pointer-events: none;
 
-  i { font-size: 1.1rem; transition: transform 200ms ease-out; }
+  i { font-size: var(--synap-text-lg); transition: transform 200ms ease-out; }
 
   &.synap-swipe-ready {
-    background: var(--p-red-600);
+    background: var(--p-red-700);
     i { transform: scale(1.25); }
   }
 }
@@ -395,7 +420,7 @@ a {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 0.875rem;
+  border-radius: var(--synap-radius-card);
   background: var(--p-content-background);
 }
 
@@ -408,13 +433,13 @@ a {
 
 .synap-sheet-title {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--synap-text-sm);
   color: var(--p-text-muted-color);
 }
 
 .synap-sheet-message {
   margin-top: 0.25rem;
-  font-size: 0.8rem;
+  font-size: var(--synap-text-xs);
   line-height: 1.35;
   color: var(--p-text-muted-color);
 }
@@ -430,14 +455,22 @@ a {
   background: var(--p-content-background);
   color: var(--p-primary-color);
   font: inherit;
-  font-size: 1.05rem;
+  font-size: var(--synap-text-md);
   text-decoration: none;
   cursor: pointer;
 
   &:first-child { border-top: 0; }
   &:active { background: var(--p-content-hover-background); }
-  &.synap-sheet-danger { color: var(--p-red-500); }
+  &.synap-sheet-danger { color: var(--synap-overdue); }
   &.synap-sheet-cancel { border-top: 0; border-radius: 0.875rem; font-weight: 600; }
 }
 
 @keyframes synap-fade-in { from { opacity: 0; } }
+
+/* La hoja «Más» de app-shell. */
+.sheet-label { padding: 0.7rem 1rem 0.2rem; border-top: 1px solid var(--p-content-border-color); font-size: var(--synap-text-xs); text-align: center; color: var(--p-text-muted-color); }
+.sheet-label + .synap-sheet-button { border-top: 0; }
+/* La hoja con sus grupos no cabe en un teléfono tumbado. */
+.more-sheet .synap-sheet-group { max-height: calc(100dvh - 6rem); overflow-y: auto; }
+.more-sheet .synap-sheet-button { min-height: 3rem; }
+.synap-sheet-button.active { font-weight: 700; }

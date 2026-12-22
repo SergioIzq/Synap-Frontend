@@ -36,6 +36,7 @@ import { formatDateTime } from '../../../core/utils/dates';
 import { NotesStore } from '../../notes/store/notes.store';
 import { SettingsStore } from '../../settings/store/settings.store';
 import { AssistantStore } from '../store/assistant.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 /** Preview used for a note without a title (same length as the backend's source titles). */
 const PREVIEW_CHARS = 60;
@@ -129,6 +130,7 @@ interface PickerOption {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    PageHeaderComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
@@ -139,15 +141,7 @@ interface PickerOption {
     ChipModule,
   ],
   styles: [`
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-bottom: 1.5rem;
-
-      h2 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
-    }
+    app-page-header { margin-bottom: 1.5rem; }
 
     .suggestions {
       display: flex;
@@ -165,7 +159,7 @@ interface PickerOption {
       margin-top: 0.6rem;
 
       a { text-decoration: none; }
-      ::ng-deep .p-chip { cursor: pointer; font-size: 0.8rem; }
+      ::ng-deep .p-chip { cursor: pointer; font-size: var(--synap-text-xs); }
     }
 
     .done-actions {
@@ -175,7 +169,7 @@ interface PickerOption {
       margin-top: 0.6rem;
 
       a { text-decoration: none; max-width: 100%; }
-      ::ng-deep .p-chip { cursor: pointer; font-size: 0.8rem; max-width: 100%; }
+      ::ng-deep .p-chip { cursor: pointer; font-size: var(--synap-text-xs); max-width: 100%; }
       ::ng-deep .p-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
 
@@ -194,7 +188,7 @@ interface PickerOption {
 
     .quick-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
 
-    .partial-note { margin-top: 0.5rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .partial-note, .grounded-note { margin-top: 0.5rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .input-wrap { position: relative; }
 
@@ -210,7 +204,7 @@ interface PickerOption {
       list-style: none;
       background: var(--p-content-background);
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
       z-index: 10;
 
@@ -218,12 +212,12 @@ interface PickerOption {
         padding: 0.5rem 0.65rem;
         border-radius: 4px;
         cursor: pointer;
-        font-size: 0.9rem;
+        font-size: var(--synap-text-sm);
         overflow-wrap: anywhere;
 
-        &.active { background: var(--p-content-hover-background, var(--synap-nav-hover-bg)); }
+        &.active { background: var(--p-content-hover-background); }
         &[aria-disabled='true'] { cursor: not-allowed; opacity: 0.6; }
-        small { display: block; color: var(--p-text-muted-color); font-size: 0.75rem; }
+        small { display: block; color: var(--p-text-muted-color); font-size: var(--synap-text-xs); }
       }
     }
 
@@ -251,10 +245,10 @@ interface PickerOption {
       align-self: flex-end;
       max-width: 75%;
       background: var(--synap-bubble-user-bg);
-      color: var(--synap-bubble-user-text);
+      color: #fff;
       border-radius: 16px 16px 4px 16px;
       padding: 0.625rem 1rem;
-      font-size: 0.925rem;
+      font-size: var(--synap-text-sm);
       line-height: 1.5;
     }
 
@@ -264,10 +258,8 @@ interface PickerOption {
     }
 
     .msg-synap-label {
-      font-size: 0.675rem;
+      font-size: var(--synap-text-xs);
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
       color: var(--p-primary-color);
       margin: 0 0 0.3rem 0.75rem;
     }
@@ -277,7 +269,7 @@ interface PickerOption {
       border: 1px solid var(--p-content-border-color);
       border-radius: 16px 16px 16px 4px;
       padding: 0.75rem 1rem;
-      font-size: 0.925rem;
+      font-size: var(--synap-text-sm);
       line-height: 1.55;
     }
 
@@ -303,12 +295,6 @@ interface PickerOption {
     @keyframes dotPulse {
       0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
       40%           { transform: scale(1);   opacity: 1; }
-    }
-
-    .grounded-note {
-      margin-top: 0.5rem;
-      font-size: 0.8rem;
-      color: var(--p-text-muted-color);
     }
 
     .input-row {
@@ -337,6 +323,9 @@ interface PickerOption {
         margin-inline: auto;
         flex-shrink: 0;
       }
+
+      /* El título, donde en las demás páginas. */
+      :host > app-page-header { max-width: none; }
 
       :host > .chat-list {
         flex: 1;
@@ -379,8 +368,7 @@ interface PickerOption {
     }
   `],
   template: `
-    <div class="page-header">
-      <h2>Pregunta a Synap</h2>
+    <app-page-header heading="Asistente" intro="Pregunta a tus notas o pídele que cree tareas y recordatorios.">
       @if (assistantStore.messages().length > 0) {
         <p-button
           label="Nueva conversación"
@@ -392,7 +380,7 @@ interface PickerOption {
           (onClick)="assistantStore.clear()"
         />
       }
-    </div>
+    </app-page-header>
 
     @if (scope().kind !== 'global') {
       <div class="scope-bar">
@@ -436,7 +424,7 @@ interface PickerOption {
     @if (assistantStore.messages().length === 0 && !needsKey() && scope().kind === 'global') {
       <div class="empty-block">
         <i class="pi pi-sparkles"></i>
-        <h3>Pregunta sobre lo que has guardado</h3>
+        <h2>Pregunta sobre lo que has guardado</h2>
         <p>Synap responde a partir de tus propias notas y te dice en cuáles se ha basado.</p>
         <div class="suggestions">
           @for (suggestion of suggestions; track suggestion) {

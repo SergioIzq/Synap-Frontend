@@ -18,7 +18,7 @@ import { SynapLogoComponent } from '../../shared/components/synap-logo.component
       min-height: 100vh;
       min-height: 100dvh;
       padding: calc(1.5rem + env(safe-area-inset-top)) 0 calc(1.5rem + env(safe-area-inset-bottom));
-      background: var(--synap-auth-bg);
+      background: var(--synap-page-bg);
     }
 
     .brand {
@@ -40,11 +40,11 @@ import { SynapLogoComponent } from '../../shared/components/synap-logo.component
       height: 64px;
       border-radius: 18px;
       background: var(--synap-brand-gradient);
-      box-shadow: var(--synap-brand-glow);
+      color: #fff;
     }
 
-    h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; color: var(--p-text-color); }
-    p { margin: 0; max-width: 340px; font-size: 0.95rem; line-height: 1.45; color: var(--p-text-muted-color); }
+    h1 { margin: 0; font-size: var(--synap-text-xl); font-weight: 800; letter-spacing: -0.03em; color: var(--p-text-color); }
+    p { margin: 0; max-width: 340px; font-size: var(--synap-text-sm); line-height: 1.45; color: var(--p-text-muted-color); }
   `],
   template: `
     <header class="brand">

@@ -3,7 +3,7 @@ import {
   Habit,
   HabitDayState,
   WEEK_DAYS,
-  areaHex,
+  areaTone,
   canMarkHabitDay,
   habitDayState,
   habitGridWeeks,
@@ -30,13 +30,13 @@ const STATE_LABELS: Record<HabitDayState, string> = {
   styles: [`
     :host { display: block; }
     .grid { display: grid; grid-template-columns: repeat(7, 1.35rem); gap: 0.25rem; }
-    .head { font-size: 0.65rem; color: var(--p-text-muted-color); text-align: center; }
+    .head { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); text-align: center; }
     .cell {
       width: 1.35rem; height: 1.35rem; border-radius: 4px; padding: 0; border: 1px solid transparent;
       background: var(--p-content-hover-background);
     }
     .cell.done { background: var(--habit-color); }
-    .cell.missed { background: color-mix(in srgb, var(--p-red-500, #ef4444) 25%, transparent); }
+    .cell.missed { background: color-mix(in srgb, var(--synap-overdue) 25%, transparent); }
     .cell.pending { border-color: var(--habit-color); background: none; }
     .cell.off { background: none; border: 1px dashed var(--p-content-border-color); opacity: 0.5; }
     .cell.future { visibility: hidden; }
@@ -71,7 +71,7 @@ export class HabitGridComponent {
 
   protected readonly weekDays = WEEK_DAYS;
   protected readonly weeks = computed(() => habitGridWeeks(this.today()));
-  protected readonly color = computed(() => areaHex(this.habit().color) ?? 'var(--p-primary-color)');
+  protected readonly color = computed(() => areaTone(this.habit().color) ?? 'var(--p-primary-color)');
 
   protected state(day: string): HabitDayState {
     return habitDayState(this.habit(), day, this.today());

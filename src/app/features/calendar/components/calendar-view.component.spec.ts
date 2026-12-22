@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { CalendarViewComponent, toFcEvent, toFcTask } from './calendar-view.component';
-import { TaskSummary } from '../../../core/models';
+import { TaskSummary, areaTone } from '../../../core/models';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
@@ -200,7 +200,7 @@ describe('CalendarViewComponent', () => {
       expect(ev.allDay).toBe(true);
       expect(ev.editable).toBe(false);
       expect(ev.classNames).toEqual(['synap-task']);
-      expect(ev.extendedProps).toEqual({ taskId: 't1', taskColor: '#22c55e' });
+      expect(ev.extendedProps).toEqual({ taskId: 't1', taskColor: areaTone('green') });
     });
 
     it('marca las hechas como tachadas y las vencidas no hechas como resaltadas', () => {

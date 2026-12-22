@@ -29,10 +29,10 @@ import { AreasStore } from '../../areas/store/areas.store';
   imports: [FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, MessageModule, PasswordModule, SkeletonModule, TagModule, SelectModule, RouterLink],
   styles: [`
     .status { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
-    .intro { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--p-text-muted-color); }
-    .since { font-size: 0.8125rem; color: var(--p-text-muted-color); }
+    .intro { margin: 0 0 0.75rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
+    .since { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
-    .field label { font-size: 0.8125rem; color: var(--p-text-muted-color); }
+    .field label { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .buttons { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
     .error { margin-top: 0.75rem; }
 
@@ -43,16 +43,16 @@ import { AreasStore } from '../../areas/store/areas.store';
       align-items: center;
       gap: 0.6rem;
       padding: 0.5rem 0.6rem;
-      border: 1px solid var(--p-border-color, #e5e7eb);
+      border: 1px solid var(--p-content-border-color);
       border-radius: 6px;
       flex-wrap: wrap;
     }
 
     .cal-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-    .cal-name { font-size: 0.9rem; flex: 1; min-width: 80px; }
+    .cal-name { font-size: var(--synap-text-sm); flex: 1; min-width: 80px; }
     .cal-actions { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
 
-    .sync-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--p-text-muted-color); margin: 0.5rem 0; flex-wrap: wrap; }
+    .sync-row { display: flex; align-items: center; gap: 0.5rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); margin: 0.5rem 0; flex-wrap: wrap; }
   `],
   template: `
     @if (loading()) {
@@ -167,6 +167,7 @@ import { AreasStore } from '../../areas/store/areas.store';
               formControlName="password"
               [feedback]="false"
               [toggleMask]="true"
+              [fluid]="true"
               autocomplete="new-password"
             />
           </div>

@@ -22,9 +22,9 @@ import { RemindersStore } from '../../reminders/store/reminders.store';
   styles: [`
     .status { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
 
-    .intro { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--p-text-muted-color); }
+    .intro { margin: 0 0 0.75rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
-    .steps { margin: 0.75rem 0 0; padding-left: 1.1rem; font-size: 0.875rem; line-height: 1.7; }
+    .steps { margin: 0.75rem 0 0; padding-left: 1.1rem; font-size: var(--synap-text-sm); line-height: 1.7; }
 
     code {
       display: inline-block;
@@ -32,13 +32,13 @@ import { RemindersStore } from '../../reminders/store/reminders.store';
       border-radius: 4px;
       background: var(--synap-page-bg);
       border: 1px solid var(--p-content-border-color);
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       overflow-wrap: anywhere;
     }
 
     .code-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.3rem; }
 
-    .expiry { display: block; margin-top: 0.5rem; font-size: 0.75rem; color: var(--p-text-muted-color); }
+    .expiry { display: block; margin-top: 0.5rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .buttons { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
   `],

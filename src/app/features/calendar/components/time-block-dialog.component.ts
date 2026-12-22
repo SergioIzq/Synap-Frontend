@@ -29,14 +29,14 @@ type MovedBlock = Pick<TimeBlock, 'eventId' | 'calendarName' | 'start' | 'end'>;
   imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, SelectModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input { width: 100%; min-width: 0; }
     :host ::ng-deep .p-select { width: 100%; }
     .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.75rem; }
-    .task { margin: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+    .task { margin: 0; font-size: var(--synap-text-sm); overflow-wrap: anywhere; }
     .muted { color: var(--p-text-muted-color); }
-    .notice, .error { margin: 0; font-size: 0.82rem; overflow-wrap: anywhere; }
-    .error { color: var(--p-red-500, #ef4444); }
+    .notice, .error { margin: 0; font-size: var(--synap-text-xs); overflow-wrap: anywhere; }
+    .error { color: var(--synap-overdue); }
     .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `

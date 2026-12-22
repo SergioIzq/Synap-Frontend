@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Observable, catchError, debounceTime, distinctUntilChanged, map, merge, of, scan, switchMap } from 'rxjs';
-import { Note, TaskSearchResult, areaHex, flattenAreaTree } from '../../core/models';
+import { Note, TaskSearchResult, areaTone, flattenAreaTree } from '../../core/models';
+import { NAV_ITEMS, NavItem } from '../../core/layout/nav';
 import { NoteService } from '../../core/services/api/note.service';
 import { TaskService } from '../../core/services/api/task.service';
 import { CommandPaletteService } from '../../core/services/command-palette.service';
@@ -47,16 +48,6 @@ interface RemoteResults {
   tasks: TaskSearchResult[];
   notes: Note[];
 }
-
-const NAV_ACTIONS: { label: string; path: string; icon: string }[] = [
-  { label: 'Hoy', path: '/app/hoy', icon: 'pi pi-sun' },
-  { label: 'Notas', path: '/app/notes', icon: 'pi pi-book' },
-  { label: 'Ámbitos', path: '/app/ambitos', icon: 'pi pi-sitemap' },
-  { label: 'Asistente', path: '/app/assistant', icon: 'pi pi-comments' },
-  { label: 'Recordatorios', path: '/app/reminders', icon: 'pi pi-bell' },
-  { label: 'Calendario', path: '/app/calendar', icon: 'pi pi-calendar' },
-  { label: 'Configuración', path: '/app/settings', icon: 'pi pi-cog' },
-];
 
 /** Para comparar sin mayúsculas ni acentos, como la búsqueda del servidor. */
 export function normalizeText(text: string): string {
@@ -117,7 +108,7 @@ export function normalizeText(text: string): string {
         background: transparent;
         color: inherit;
         font: inherit;
-        font-size: 1rem;
+        font-size: var(--synap-text-md);
       }
       .close { display: none; }
     }
@@ -125,10 +116,8 @@ export function normalizeText(text: string): string {
     .results { overflow-y: auto; padding: 0.4rem 0; overscroll-behavior: contain; }
     .group-label {
       padding: 0.5rem 1rem 0.25rem;
-      font-size: 0.72rem;
+      font-size: var(--synap-text-xs);
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
       color: var(--p-text-muted-color);
     }
 
@@ -149,10 +138,10 @@ export function normalizeText(text: string): string {
       .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
       .text { min-width: 0; display: flex; flex-direction: column; }
       .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .subtitle { font-size: 0.75rem; color: var(--p-text-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .subtitle { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
 
-    .empty { padding: 1.25rem 1rem; text-align: center; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .empty { padding: 1.25rem 1rem; text-align: center; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
     /* Móvil: a pantalla completa (specs/busqueda-global «Móvil»). */
     @media (max-width: 767px) {
@@ -270,7 +259,7 @@ export class CommandPaletteComponent {
     if (!q) {
       const recents = this._recents().map((recent) => this.recentItem(recent));
       if (recents.length > 0) groups.push({ label: 'Recientes', items: recents });
-      groups.push({ label: 'Acciones', items: NAV_ACTIONS.map((nav) => this.navItem(nav)) });
+      groups.push({ label: 'Acciones', items: NAV_ITEMS.map((nav) => this.navItem(nav)) });
       return groups;
     }
 
@@ -288,7 +277,7 @@ export class CommandPaletteComponent {
     if (areas.length > 0) groups.push({ label: 'Ámbitos', items: areas });
 
     const actions: PaletteItem[] = [
-      ...NAV_ACTIONS.filter((nav) => normalizeText(`ir a ${nav.label}`).includes(q)).map((nav) => this.navItem(nav)),
+      ...NAV_ITEMS.filter((nav) => normalizeText(`ir a ${nav.label}`).includes(q)).map((nav) => this.navItem(nav)),
       ...('nueva nota'.includes(q) ? [this.composeItem()] : []),
       ...this.matchingAreas()
         .slice(0, PALETTE_GROUP_SIZE)
@@ -420,7 +409,7 @@ export class CommandPaletteComponent {
       title: name,
       subtitle: path.length > 1 ? path.slice(0, -1).join(' › ') : null,
       icon: 'pi pi-sitemap',
-      color: areaHex(color),
+      color: areaTone(color),
       run: () => void this.router.navigate(['/app/ambitos', id]),
       recent: { kind: 'area', id, title: name },
     };
@@ -441,7 +430,7 @@ export class CommandPaletteComponent {
     };
   }
 
-  private navItem(nav: { label: string; path: string; icon: string }): PaletteItem {
+  private navItem(nav: NavItem): PaletteItem {
     return {
       key: `nav-${nav.path}`,
       kind: 'action',

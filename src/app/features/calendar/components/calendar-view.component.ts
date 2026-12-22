@@ -28,10 +28,12 @@ import { CalendarStore } from '../store/calendar.store';
 import { ALL_AREAS, CalendarAreaFilter, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
-import { TaskSummary, areaHex, isOverdue, todayIso } from '../../../core/models';
+import { TaskSummary, areaTone, isOverdue, todayIso } from '../../../core/models';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { TimeBlockDialogComponent } from './time-block-dialog.component';
+import { textOn } from '../../../core/utils/color';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 const MOBILE_BREAKPOINT = 768;
 
@@ -41,31 +43,21 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
   selector: 'app-calendar-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, MessageModule, RouterLink, SelectModule, SelectButtonModule, SkeletonModule, TimeBlockDialogComponent, ToggleSwitchModule],
+  imports: [PageHeaderComponent, ButtonModule, FormsModule, MessageModule, RouterLink, SelectModule, SelectButtonModule, SkeletonModule, TimeBlockDialogComponent, ToggleSwitchModule],
   styles: [`
     :host { display: block; }
 
     /* Ocupa todo el alto del área de contenido (100dvh menos su padding de 2rem arriba y abajo). */
     .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem); }
 
-    .head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-
-      h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; color: var(--p-text-color); }
-      /* Solo la primera letra: «3 de diciembre de 2026», no «3 De Diciembre De 2026». */
-      .range { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); }
-      .range::first-letter { text-transform: uppercase; }
-    }
+    /* Solo la primera letra: «3 de diciembre de 2026», no «3 De Diciembre De 2026». */
+    app-page-header { margin-bottom: 0; ::ng-deep .intro::first-letter { text-transform: uppercase; } }
 
     .sync {
       display: flex;
       align-items: center;
       gap: 0.6rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
     }
 
@@ -87,47 +79,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       align-items: center;
       gap: 0.4rem;
       margin-right: 0.4rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-color);
       cursor: pointer;
     }
-
-    /*
-     * Tareas: elementos de día completo con borde del color de su elemento y fondo suave, para
-     * distinguirlos de un evento; las hechas tachadas y las vencidas resaltadas (specs/tareas). Los
-     * pinta FullCalendar fuera de la plantilla, de ahí ::ng-deep.
-     */
-    :host ::ng-deep .synap-task {
-      background: color-mix(in srgb, var(--task-color, #64748b) 14%, var(--p-content-background)) !important;
-      border: 1px dashed var(--task-color, #64748b) !important;
-      border-left: 4px solid var(--task-color, #64748b) !important;
-      cursor: pointer;
-    }
-    :host ::ng-deep .synap-task .fc-event-main,
-    :host ::ng-deep .synap-task .fc-event-title,
-    :host ::ng-deep .synap-task .fc-list-event-title a { color: var(--p-text-color) !important; }
-    :host ::ng-deep .synap-task .fc-event-title::before,
-    :host ::ng-deep .synap-task .fc-list-event-title a::before { content: '☐ '; }
-    :host ::ng-deep .synap-task--done .fc-event-title,
-    :host ::ng-deep .synap-task--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.65; }
-    :host ::ng-deep .synap-task--done .fc-event-title::before,
-    :host ::ng-deep .synap-task--done .fc-list-event-title a::before { content: '☑ '; }
-    :host ::ng-deep .synap-task--recurring .fc-event-title::after,
-    :host ::ng-deep .synap-task--recurring .fc-list-event-title a::after { content: ' ↻'; opacity: 0.7; }
-    :host ::ng-deep .synap-task--overdue {
-      border-color: var(--p-red-500, #ef4444) !important;
-      background: color-mix(in srgb, var(--p-red-500, #ef4444) 14%, var(--p-content-background)) !important;
-    }
-    :host ::ng-deep .synap-task--overdue .fc-event-title,
-    :host ::ng-deep .synap-task--overdue .fc-list-event-title a { color: var(--p-red-500, #ef4444) !important; font-weight: 600; }
-
-    /* Bloques de tiempo: además del color de su calendario, un reloj y un borde doble. */
-    :host ::ng-deep .synap-block { border-left: 5px double var(--p-text-color) !important; }
-    :host ::ng-deep .synap-block .fc-event-title::before,
-    :host ::ng-deep .synap-block .fc-list-event-title a::before { content: '⏱ '; }
-    :host ::ng-deep .synap-block--done .fc-event-title,
-    :host ::ng-deep .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
-    :host ::ng-deep .fc-list-event-title { overflow-wrap: anywhere; }
 
     .cal-toggle {
       display: inline-flex;
@@ -139,7 +94,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       background: var(--p-content-background);
       color: var(--p-text-color);
       font: inherit;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       cursor: pointer;
       transition: opacity 0.15s, background 0.15s;
 
@@ -162,7 +117,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       min-height: 24rem;
       padding: 0.5rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
     }
 
@@ -186,10 +141,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
       box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.25);
 
       .panel-head { display: flex; align-items: flex-start; gap: 0.5rem; }
-      h4 { flex: 1; margin: 0.25rem 0 0.5rem; font-size: 1.05rem; }
-      .meta { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--p-text-muted-color); }
+      h4 { flex: 1; margin: 0.25rem 0 0.5rem; font-size: var(--synap-text-md); }
+      .meta { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.3rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
       .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
-      .desc { font-size: 0.9rem; margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .desc { font-size: var(--synap-text-sm); margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
       @media (min-width: 768px) {
         inset: auto 1.5rem 1.5rem auto;
@@ -207,19 +162,16 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
         @if (store.loading()) {
           <p-skeleton height="30rem" />
         } @else {
+          <app-page-header heading="Calendario" />
           <div class="empty-block no-calendar">
             <i class="pi pi-calendar"></i>
-            <h3>No tienes ningún calendario conectado</h3>
+            <h2>No tienes ningún calendario conectado</h2>
             <p>Conecta tu calendario CalDAV y Synap te enseñará aquí tus eventos.</p>
             <p-button label="Conectar en Configuración" icon="pi pi-cog" size="small" routerLink="/app/settings" />
           </div>
         }
       } @else {
-        <div class="head">
-          <div>
-            <h2>Calendario</h2>
-            <p class="range">{{ rangeTitle() }}</p>
-          </div>
+        <app-page-header heading="Calendario" [intro]="rangeTitle()">
           <div class="sync">
             @if (lastSyncedAt(); as t) {
               <span>Sincronizado el {{ t }}</span>
@@ -235,7 +187,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
               (onClick)="sync()"
             />
           </div>
-        </div>
+        </app-page-header>
 
         @if (store.syncError(); as err) {
           <p-message severity="error" size="small">{{ err }}</p-message>
@@ -559,7 +511,7 @@ function normalize(value: string): string {
  * redimensiona) y con el color efectivo de su elemento.
  */
 export function toFcTask(task: TaskSummary, today: string): object {
-  const color = areaHex(task.areaColor) ?? '#64748b';
+  const color = areaTone(task.areaColor) ?? 'var(--p-text-muted-color)';
   const classNames = ['synap-task'];
   if (task.status === 'done') classNames.push('synap-task--done');
   else if (isOverdue(task, today)) classNames.push('synap-task--overdue');
@@ -591,6 +543,7 @@ export function toFcEvent(e: CalendarEventDto): object {
     end: e.allDay ? undefined : e.end,
     allDay: e.allDay,
     backgroundColor: e.color,
+    textColor: textOn(e.color),
     borderColor: e.color,
     startEditable: movable,
     durationEditable: movable,

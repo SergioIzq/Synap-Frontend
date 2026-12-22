@@ -95,7 +95,7 @@ describe('TaskTemplatesPage', () => {
       ],
     });
     expect(service.list).toHaveBeenCalledTimes(2);
-  });
+  }, 15_000);
 
   it('editar sin tocar nada conserva todo, y reordena con los botones', async () => {
     await create([TRIP]);

@@ -11,6 +11,7 @@ import { formatDateTime } from '../../../core/utils/dates';
 import { isHandledGlobally } from '../../../core/utils/http-errors';
 import { ReminderFormComponent } from '../components/reminder-form.component';
 import { RemindersStore } from '../store/reminders.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 /**
  * The "Recordatorios" section (specs/reminders "Managing reminders from the web app"): everything
@@ -20,9 +21,9 @@ import { RemindersStore } from '../store/reminders.store';
   selector: 'app-reminders-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ButtonModule, MessageModule, ReminderFormComponent, RouterLink, SkeletonModule],
+  imports: [PageHeaderComponent, ButtonModule, MessageModule, ReminderFormComponent, RouterLink, SkeletonModule],
   styles: [`
-    .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; container-type: inline-size; }
+    .page { display: flex; flex-direction: column; gap: 1rem; container-type: inline-size; }
 
     /*
      * specs/web-experience «Las páginas de escritorio aprovechan el ancho y la altura»
@@ -37,13 +38,11 @@ import { RemindersStore } from '../store/reminders.store';
       .form-col { position: sticky; top: 0; }
     }
 
-    h2 { margin: 0; font-size: 1.35rem; }
 
-    .intro { margin: 0; font-size: 0.875rem; color: var(--p-text-muted-color); }
 
     .card {
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       padding: 1rem;
       background: var(--p-content-background);
     }
@@ -56,23 +55,20 @@ import { RemindersStore } from '../store/reminders.store';
       gap: 0.5rem;
       padding: 0.7rem 0.85rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       background: var(--synap-page-bg);
 
       .body { flex: 1; min-width: 0; }
-      .text { margin: 0; font-size: 0.95rem; line-height: 1.45; overflow-wrap: anywhere; }
-      .meta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; font-size: 0.78rem; color: var(--p-text-muted-color); }
+      .text { margin: 0; font-size: var(--synap-text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+      .meta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
       .buttons { display: flex; flex-shrink: 0; }
     }
 
-    .empty { margin: 0; font-size: 0.875rem; color: var(--p-text-muted-color); }
+    .empty { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
   `],
   template: `
     <div class="page">
-      <div>
-        <h2>Recordatorios</h2>
-        <p class="intro">Synap te avisa por Telegram en el momento que le digas.</p>
-      </div>
+      <app-page-header heading="Recordatorios" intro="Synap te avisa por Telegram en el momento que le digas." />
 
       @if (store.undeliverable()) {
         <p-message severity="warn" styleClass="w-full">
@@ -132,7 +128,7 @@ import { RemindersStore } from '../store/reminders.store';
                       <a [routerLink]="['/app/notes', reminder.noteId]">{{ reminder.noteTitle || 'Ver la nota' }}</a>
                     }
                     @if (reminder.taskId) {
-                      <a [routerLink]="['/app/tareas', reminder.taskId]"><i class="pi pi-check-square" style="font-size: 0.7rem"></i> {{ reminder.taskTitle || 'Ver la tarea' }}</a>
+                      <a [routerLink]="['/app/tareas', reminder.taskId]"><i class="pi pi-check-square" style="font-size: var(--synap-text-xs)"></i> {{ reminder.taskTitle || 'Ver la tarea' }}</a>
                     }
                   </div>
                 </div>

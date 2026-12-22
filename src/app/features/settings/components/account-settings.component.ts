@@ -35,14 +35,14 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 0.25rem 1rem;
-      font-size: 0.925rem;
+      font-size: var(--synap-text-sm);
       margin-bottom: 1.25rem;
 
       .muted { color: var(--p-text-muted-color); }
       .email { overflow-wrap: anywhere; }
     }
 
-    h4 { margin: 1.75rem 0 0.75rem; font-size: 0.95rem; }
+    h3 { margin: 1.75rem 0 0.75rem; font-size: var(--synap-text-sm); }
 
     .password-form {
       display: grid;
@@ -53,11 +53,11 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     .danger {
       margin-top: 1.75rem;
       padding: 1rem;
-      border: 1px solid color-mix(in srgb, var(--p-red-500) 40%, transparent);
-      border-radius: var(--p-border-radius, 6px);
+      border: 1px solid color-mix(in srgb, var(--synap-overdue) 40%, transparent);
+      border-radius: var(--synap-radius-control);
 
-      h4 { margin: 0 0 0.35rem; color: var(--p-red-500); }
-      p { margin: 0 0 0.9rem; font-size: 0.875rem; color: var(--p-text-muted-color); line-height: 1.5; }
+      h3 { margin: 0 0 0.35rem; color: var(--synap-overdue); }
+      p { margin: 0 0 0.9rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); line-height: 1.5; }
     }
 
     .dialog-body p { margin: 0 0 1rem; line-height: 1.5; }
@@ -70,7 +70,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     </div>
     <p-button label="Cerrar sesión" icon="pi pi-sign-out" severity="secondary" [outlined]="true" (onClick)="logout()" />
 
-    <h4>Cambiar contraseña</h4>
+    <h3>Cambiar contraseña</h3>
     <!-- Re-created after a successful change: p-password keeps showing typed text after a form
          reset(), because its bound value ('') never changed from Angular's point of view. -->
     @for (key of [passwordFormKey()]; track key) {
@@ -98,7 +98,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     }
 
     <div class="danger">
-      <h4>Eliminar cuenta</h4>
+      <h3>Eliminar cuenta</h3>
       <p>Borra para siempre tu cuenta, todas tus notas, etiquetas, tu API key de Groq y el token del Atajo de iOS. No se puede deshacer.</p>
       <p-button label="Eliminar cuenta" icon="pi pi-trash" severity="danger" [outlined]="true" (onClick)="openDeleteDialog()" />
     </div>

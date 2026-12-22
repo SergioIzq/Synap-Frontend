@@ -50,7 +50,7 @@ const COPY = ' (copia)';
   host: { '(window:beforeunload)': 'warnUnload($event)' },
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label, .label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input, textarea { width: 100%; min-width: 0; }
     textarea { resize: vertical; }
     ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
@@ -60,13 +60,13 @@ const COPY = ' (copia)';
       gap: 0.5rem;
       padding: 0.6rem 0.7rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
     }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
     .row .days { width: 5rem; }
     .tools { display: flex; margin-left: auto; }
     .details { display: flex; flex-direction: column; gap: 0.6rem; }
-    .error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `

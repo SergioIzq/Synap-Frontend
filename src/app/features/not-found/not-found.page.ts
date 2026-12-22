@@ -16,7 +16,7 @@ import { ButtonModule } from 'primeng/button';
       min-height: 100vh;
       min-height: 100dvh;
       padding: 1.5rem;
-      background: var(--synap-auth-bg);
+      background: var(--synap-page-bg);
     }
 
     .code {
@@ -28,7 +28,7 @@ import { ButtonModule } from 'primeng/button';
       color: var(--p-primary-color);
     }
 
-    h1 { margin: 0.75rem 0 0.5rem; font-size: 1.35rem; color: var(--p-text-color); }
+    h1 { margin: 0.75rem 0 0.5rem; font-size: var(--synap-text-xl); color: var(--p-text-color); }
     p { margin: 0 0 1.75rem; color: var(--p-text-muted-color); }
   `],
   template: `

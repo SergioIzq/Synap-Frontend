@@ -13,6 +13,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { JournalMonthComponent } from '../components/journal-month.component';
 import { JournalStore } from '../store/journal.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 export const JOURNAL_SEARCH_DEBOUNCE_MS = 300;
 
@@ -25,51 +26,50 @@ export const JOURNAL_SEARCH_DEBOUNCE_MS = 300;
   selector: 'app-journal-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, InputTextModule, JournalMonthComponent, MessageModule, RouterLink, SkeletonModule, TextareaModule],
+  imports: [PageHeaderComponent, ButtonModule, InputTextModule, JournalMonthComponent, MessageModule, RouterLink, SkeletonModule, TextareaModule],
   providers: [JournalStore],
   host: { '(window:beforeunload)': 'warnUnload($event)' },
   styles: [`
-    .page { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.5rem; max-width: 70rem; }
+    .page { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.5rem; }
+    app-page-header { margin-bottom: 1.5rem; }
     section, aside { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-    h2 { margin: 0; font-size: 1.35rem; }
     .date { display: flex; align-items: center; gap: 0.25rem; }
-    .date h3 { margin: 0; flex: 1; min-width: 0; font-size: 1.05rem; text-align: center; scroll-margin-top: 1rem; }
-    .date h3::first-letter { text-transform: uppercase; }
+    .date h2 { margin: 0; flex: 1; min-width: 0; font-size: var(--synap-text-md); text-align: center; scroll-margin-top: 1rem; }
+    .date h2::first-letter { text-transform: uppercase; }
     fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-    legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.9rem; color: var(--p-text-muted-color); }
+    legend { padding: 0; margin-bottom: 0.35rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     .moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
     .moods label {
       position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.4rem 0.1rem;
-      border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius, 6px);
-      font-size: 0.78rem; text-align: center; cursor: pointer;
+      border: 1px solid var(--p-content-border-color); border-radius: var(--synap-radius-control);
+      font-size: var(--synap-text-xs); text-align: center; cursor: pointer;
     }
-    .moods .face { font-size: 1.4rem; line-height: 1.2; }
+    .moods .face { font-size: var(--synap-text-xl); line-height: 1.2; }
     .moods input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
     .moods label:has(input:checked) { border-color: var(--p-primary-color); background: var(--p-highlight-background); font-weight: 600; }
     .moods label:has(input:focus-visible) { outline: 2px solid var(--p-primary-color); outline-offset: 1px; }
     textarea { width: 100%; min-height: 18rem; resize: vertical; line-height: 1.6; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-    .state { flex: 1; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .state { flex: 1; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     input[type='search'] { width: 100%; }
     .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
     .results a {
-      display: block; padding: 0.5rem 0.6rem; border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius, 6px);
-      color: inherit; text-decoration: none; font-size: 0.85rem; overflow-wrap: anywhere;
+      display: block; padding: 0.5rem 0.6rem; border: 1px solid var(--p-content-border-color); border-radius: var(--synap-radius-control);
+      color: inherit; text-decoration: none; font-size: var(--synap-text-sm); overflow-wrap: anywhere;
     }
     .results a:hover { background: var(--p-content-hover-background); }
     .results strong { display: block; }
-    .muted { margin: 0; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .muted { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     @media (max-width: 60rem) { .page { grid-template-columns: minmax(0, 1fr); } }
   `],
   template: `
+    <app-page-header heading="Diario" />
     <div class="page">
       <section aria-label="Entrada del día">
-        <h2>Diario</h2>
-
         @if (store.day(); as day) {
           <div class="date">
             <p-button icon="pi pi-chevron-left" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Día anterior" (onClick)="go(previous(day))" />
-            <h3 #heading>{{ label(day) }}</h3>
+            <h2 #heading>{{ label(day) }}</h2>
             <p-button icon="pi pi-chevron-right" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Día siguiente"
               [disabled]="day >= store.today()!" (onClick)="go(following(day))" />
             @if (day !== store.today()) {
