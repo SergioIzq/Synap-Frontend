@@ -15,6 +15,11 @@ export const routes: Routes = [
       import('./core/layout/app-shell.component').then((m) => m.AppShellComponent),
     children: [
       {
+        // El plan del día (specs/planificacion-del-dia); se llega desde «Hoy».
+        path: 'hoy/planificar',
+        loadComponent: () => import('./features/today/pages/plan.page').then((m) => m.PlanPage),
+      },
+      {
         // La página de inicio (specs/vista-hoy «Página Hoy como inicio»).
         path: 'hoy',
         loadComponent: () => import('./features/today/pages/today.page').then((m) => m.TodayPage),

@@ -85,6 +85,7 @@ export class ReviewStore {
             priority: task.priority,
             dueDate: nextDayIso(view.date),
             recurrence: task.recurrence,
+            estimatedMinutes: task.estimatedMinutes,
           }),
         );
       },

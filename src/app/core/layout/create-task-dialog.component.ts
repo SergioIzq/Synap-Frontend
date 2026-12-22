@@ -9,15 +9,16 @@ import { MAX_TASK_TITLE } from '../models';
 import { TaskService } from '../services/api/task.service';
 import { NotificationService } from '../services/notification.service';
 import { apiErrorMessage } from '../utils/http-errors';
+import { DurationPickerComponent } from '../../shared/components/duration-picker.component';
 import { AreaPickerComponent } from '../../features/areas/components/area-picker.component';
 import { AreasStore } from '../../features/areas/store/areas.store';
 
-/** «Crear › Tarea» (specs/web-experience «Botón Crear en escritorio»): título y elemento, sin salir de la página. */
+/** «Crear › Tarea» (specs/web-experience «Botón Crear en escritorio»): título, elemento y duración, sin salir de la página. */
 @Component({
   selector: 'app-create-task-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AreaPickerComponent, ButtonModule, DialogModule, InputTextModule, MessageModule, RouterLink],
+  imports: [AreaPickerComponent, ButtonModule, DialogModule, DurationPickerComponent, InputTextModule, MessageModule, RouterLink],
   styles: [`
     form { display: flex; flex-direction: column; gap: 1rem; }
     .label { display: block; margin-bottom: 0.35rem; font-size: var(--synap-text-sm); font-weight: 600; }
@@ -47,6 +48,10 @@ import { AreasStore } from '../../features/areas/store/areas.store';
             <span class="label" aria-hidden="true">Ámbito o elemento</span>
             <app-area-picker [options]="areas.options()" [(value)]="areaId" [clearable]="false" placeholder="Elige dónde va" ariaLabel="Ámbito o elemento" />
           </div>
+          <div>
+            <label class="label" for="create-task-estimate">Duración estimada</label>
+            <app-duration-picker inputId="create-task-estimate" [(value)]="estimatedMinutes" />
+          </div>
           <div class="buttons">
             <p-button type="button" label="Cancelar" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
             <p-button type="submit" label="Crear tarea" [loading]="saving()" [disabled]="!title().trim() || !areaId()" />
@@ -68,11 +73,13 @@ export class CreateTaskDialogComponent {
   protected readonly visible = signal(false);
   protected readonly title = signal('');
   protected readonly areaId = signal<string | null>(null);
+  protected readonly estimatedMinutes = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   open(): void {
     this.title.set('');
+    this.estimatedMinutes.set(null);
     this.error.set(null);
     this.visible.set(true);
     // El último elemento elegido se conserva, salvo que ya no exista.
@@ -89,7 +96,7 @@ export class CreateTaskDialogComponent {
     this.saving.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(this.tasks.create(areaId, { title }));
+      await firstValueFrom(this.tasks.create(areaId, { title, ...(this.estimatedMinutes() ? { estimatedMinutes: this.estimatedMinutes() } : {}) }));
     } catch (err) {
       this.error.set(apiErrorMessage(err, 'No se pudo crear la tarea.'));
       return;

@@ -11,6 +11,7 @@ import {
   TaskInput,
   TaskPriority,
 } from '../../../core/models';
+import { DurationPickerComponent } from '../../../shared/components/duration-picker.component';
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { AreaTasksStore } from '../store/area-tasks.store';
 
@@ -24,7 +25,7 @@ import { AreaTasksStore } from '../store/area-tasks.store';
   selector: 'app-task-quick-create',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, InputTextModule, RecurrencePickerComponent, SelectButtonModule],
+  imports: [ButtonModule, DurationPickerComponent, FormsModule, InputTextModule, RecurrencePickerComponent, SelectButtonModule],
   styles: [`
     :host { display: block; margin-bottom: 0.9rem; }
     .title-row { display: flex; gap: 0.5rem; input { flex: 1; min-width: 0; } }
@@ -93,6 +94,7 @@ import { AreaTasksStore } from '../store/area-tasks.store';
               aria-label="Prioridad"
             />
             <input type="date" pInputText size="small" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" aria-label="Fecha límite" />
+            <app-duration-picker [(value)]="estimatedMinutes" />
             <app-recurrence-picker [dueDate]="dueDate()" [(value)]="recurrence" />
           </div>
         </div>
@@ -116,6 +118,7 @@ export class TaskQuickCreateComponent {
   protected readonly priority = signal<TaskPriority>('medium');
   protected readonly dueDate = signal('');
   protected readonly recurrence = signal<string | null>(null);
+  protected readonly estimatedMinutes = signal<number | null>(null);
 
   /** Se despliega al escribir un título y se pliega al vaciar el título y los pasos. */
   protected readonly expanded = computed(() => !!this.title().trim() || this.steps().some((s) => s.trim()));
@@ -184,6 +187,7 @@ export class TaskQuickCreateComponent {
       dueDate: this.dueDate() || null,
       ...(checklist.length > 0 ? { checklist } : {}),
       ...(this.dueDate() && this.recurrence() ? { recurrence: this.recurrence() } : {}),
+      ...(this.estimatedMinutes() ? { estimatedMinutes: this.estimatedMinutes() } : {}),
     };
 
     try {
@@ -200,6 +204,7 @@ export class TaskQuickCreateComponent {
     this.priority.set('medium');
     this.dueDate.set('');
     this.recurrence.set(null);
+    this.estimatedMinutes.set(null);
   }
 
   /** Tras el siguiente render, cuando el input del paso ya existe. */

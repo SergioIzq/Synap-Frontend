@@ -11,13 +11,13 @@ import {
   areaTone,
   areaIconClass,
   describeRecurrence,
+  durationLabel,
   formatDueDate,
 } from '../../../core/models';
-import { formatDateTime } from '../../../core/utils/dates';
 import { AreasStore } from '../../areas/store/areas.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 import { DayThreadComponent } from '../components/day-thread.component';
-import { daySummary, localDay } from '../day-thread';
+import { calendarStaleNotice, daySummary, localDay } from '../day-thread';
 import { TodayStore } from '../store/today.store';
 
 interface TaskSectionView {
@@ -122,6 +122,7 @@ interface TaskSectionView {
             </button>
           }
         </div>
+        <p-button label="Planificar" icon="pi pi-calendar-clock" size="small" routerLink="/app/hoy/planificar" />
       </app-page-header>
 
       @if (store.error(); as error) {
@@ -167,6 +168,7 @@ interface TaskSectionView {
                               @if (block.key === 'inProgress' && task.dueDate) { <span>Vence el {{ due(task.dueDate) }}</span> }
                               @if (task.priority === 'high') { <span class="high">Prioridad alta</span> }
                               @if (task.checklistTotal) { <span>{{ task.checklistDone }} de {{ task.checklistTotal }} pasos</span> }
+                              @if (task.estimatedMinutes) { <span>{{ duration(task.estimatedMinutes) }}</span> }
                               @if (task.recurrence) { <span>{{ ruleOf(task.recurrence) }}</span> }
                             </div>
                           </div>
@@ -228,6 +230,7 @@ interface TaskSectionView {
 export class TodayPage implements OnInit {
   protected readonly store = inject(TodayStore);
   protected readonly areas = inject(AreasStore);
+  protected readonly duration = durationLabel;
   /** Avanza cada minuto y al volver a la pestaña, que en segundo plano frena los temporizadores. */
   protected readonly now = signal(new Date());
 
@@ -277,14 +280,7 @@ export class TodayPage implements OnInit {
     return view ? daySummary(view, this.now()) : '';
   });
 
-  protected readonly staleNotice = computed(() => {
-    const calendar = this.store.view()?.calendar;
-    if (!calendar) return '';
-    const since = calendar.lastSyncedAt ? `desde el ${formatDateTime(calendar.lastSyncedAt)}` : 'todavía';
-    return calendar.needsReconnect
-      ? `El calendario no se sincroniza ${since}: vuelve a conectarlo en Configuración.`
-      : `El calendario no se sincroniza ${since}.`;
-  });
+  protected readonly staleNotice = computed(() => calendarStaleNotice(this.store.view()?.calendar ?? null));
 
   protected habitIcon(icon: string | null): string {
     return icon ? areaIconClass(icon) : 'pi pi-check-circle';

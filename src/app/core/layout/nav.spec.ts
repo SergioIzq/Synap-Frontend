@@ -4,8 +4,8 @@ import { MORE_GROUPS, NAV_GROUPS, NAV_ITEMS, SETTINGS_NAV, TAB_NAV } from './nav
 describe('navegación', () => {
   it('ofrece todas las secciones de las rutas', () => {
     const children = routes.find((route) => route.path === 'app')!.children!;
-    // Las plantillas se abren desde «Ámbitos» y una tarea, desde donde se muestre.
-    const inside = ['', 'plantillas', 'tareas/:id'];
+    // Las plantillas se abren desde «Ámbitos», el plan del día desde «Hoy» y una tarea, desde donde se muestre.
+    const inside = ['', 'plantillas', 'hoy/planificar', 'tareas/:id'];
     const sections = children.map((route) => route.path!).filter((path) => !inside.includes(path));
 
     expect(NAV_ITEMS.map((item) => item.path).sort()).toEqual(sections.map((path) => `/app/${path}`).sort());

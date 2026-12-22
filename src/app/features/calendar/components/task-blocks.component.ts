@@ -71,7 +71,7 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
             <p class="muted">Ninguno para esta tarea.</p>
           }
           @if (!done()) {
-            <p-button icon="pi pi-calendar-plus" label="Reservar tiempo" size="small" severity="secondary" [text]="true" (onClick)="dialog.openReserve(taskId(), taskTitle(), areaId())" />
+            <p-button icon="pi pi-calendar-plus" label="Reservar tiempo" size="small" severity="secondary" [text]="true" (onClick)="dialog.openReserve(taskId(), taskTitle(), areaId(), estimatedMinutes())" />
           }
         }
       }
@@ -84,6 +84,8 @@ export class TaskBlocksComponent {
   readonly taskId = input.required<string>();
   readonly taskTitle = input.required<string>();
   readonly areaId = input.required<string>();
+  /** Lo que se propone al reservar; null si la tarea no está estimada. */
+  readonly estimatedMinutes = input<number | null>(null);
   /** En una tarea hecha se ven los bloques, pero no se reservan más. */
   readonly done = input(false);
 

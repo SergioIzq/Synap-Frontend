@@ -38,6 +38,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { wideHost } from '../../../core/utils/wide-host';
+import { DurationPickerComponent } from '../../../shared/components/duration-picker.component';
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
@@ -56,6 +57,7 @@ import { AreasStore } from '../store/areas.store';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DurationPickerComponent,
     RecurrencePickerComponent,
     AreaPickerComponent,
     ButtonModule,
@@ -212,6 +214,10 @@ import { AreasStore } from '../store/areas.store';
               <input id="task-due" type="date" pInputText class="full" [class.overdue]="overdue()" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" />
             </div>
             <div>
+              <label for="task-estimate">Duración estimada</label>
+              <app-duration-picker class="full" inputId="task-estimate" [(value)]="estimatedMinutes" />
+            </div>
+            <div>
               <label>Repetición</label>
               <app-recurrence-picker [dueDate]="dueDate() || null" [(value)]="recurrence" />
               @if (t.recurrence) {
@@ -222,7 +228,7 @@ import { AreasStore } from '../store/areas.store';
       </ng-template>
 
       <ng-template #sideBlocks>
-        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [done]="t.status === 'done'" />
+        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [estimatedMinutes]="t.estimatedMinutes ?? null" [done]="t.status === 'done'" />
         <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
 
         <div class="danger-zone">
@@ -347,6 +353,7 @@ export class TaskDetailPage {
   protected readonly priority = signal<TaskPriority>('medium');
   protected readonly dueDate = signal('');
   protected readonly recurrence = signal<string | null>(null);
+  protected readonly estimatedMinutes = signal<number | null>(null);
 
   protected readonly newItem = signal('');
   protected readonly editingItem = signal<string | null>(null);
@@ -361,7 +368,8 @@ export class TaskDetailPage {
       this.description() !== (t.description ?? '') ||
       this.priority() !== t.priority ||
       this.dueDate() !== (t.dueDate ?? '') ||
-      this.recurrence() !== (t.recurrence ?? null)
+      this.recurrence() !== (t.recurrence ?? null) ||
+      this.estimatedMinutes() !== (t.estimatedMinutes ?? null)
     );
   });
 
@@ -404,6 +412,7 @@ export class TaskDetailPage {
     this.priority.set(task.priority);
     this.dueDate.set(task.dueDate ?? '');
     this.recurrence.set(task.recurrence ?? null);
+    this.estimatedMinutes.set(task.estimatedMinutes ?? null);
   }
 
   /** La regla en palabras, con el mismo texto que los recordatorios («Todos los lunes»). */
@@ -423,6 +432,7 @@ export class TaskDetailPage {
         priority: this.priority(),
         dueDate: this.dueDate() || null,
         recurrence: this.dueDate() ? this.recurrence() : null,
+        estimatedMinutes: this.estimatedMinutes(),
       }));
       this.notifications.success('Tarea guardada');
       await this.load(t.id);

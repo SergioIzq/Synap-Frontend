@@ -35,7 +35,7 @@ describe('ReviewStore', () => {
     };
     tasks = {
       setStatus: vi.fn(() => of({ status: 'done', cancelledReminders: 0 })),
-      get: vi.fn(() => of({ title: 'T', description: null, status: 'todo', priority: 'medium', recurrence: null })),
+      get: vi.fn(() => of({ title: 'T', description: null, status: 'todo', priority: 'medium', recurrence: null, estimatedMinutes: 45 })),
       update: vi.fn(() => of({ status: 'todo', cancelledReminders: 0 })),
     };
     notes = { setStatus: vi.fn(() => of(undefined)) };
@@ -77,7 +77,7 @@ describe('ReviewStore', () => {
 
     await store.postpone('t1');
 
-    expect(tasks['update']).toHaveBeenCalledWith('t1', expect.objectContaining({ dueDate: '2026-12-21' }));
+    expect(tasks['update']).toHaveBeenCalledWith('t1', expect.objectContaining({ dueDate: '2026-12-21', estimatedMinutes: 45 }));
     expect(service['review']).toHaveBeenCalledTimes(2);
   });
 
