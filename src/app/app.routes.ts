@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import type { JournalPage } from './features/journal/pages/journal.page';
 
 export const routes: Routes = [
   {
@@ -30,6 +31,13 @@ export const routes: Routes = [
         // Los hábitos (specs/habitos).
         path: 'habitos',
         loadComponent: () => import('./features/habits/pages/habits.page').then((m) => m.HabitsPage),
+      },
+      {
+        // El diario (specs/diario); el día va en `?dia=` y cambiarlo también pasa por la guarda.
+        path: 'diario',
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        canDeactivate: [(page: JournalPage) => page.canLeave()],
+        loadComponent: () => import('./features/journal/pages/journal.page').then((m) => m.JournalPage),
       },
       {
         path: 'notes',

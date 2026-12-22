@@ -121,6 +121,13 @@ describe('action chips', () => {
     expect(chip.icon).toBe('pi pi-calendar');
     expect(chip.link).toBeUndefined();
   });
+
+  it('muestra la lectura del diario con el periodo y sin enlace', () => {
+    const chip = actionChip({ type: 'journalRead', text: 'Diario consultado: del 14 al 20 de diciembre' });
+
+    expect(chip.label).toBe('Diario consultado: del 14 al 20 de diciembre');
+    expect(chip.link).toBeUndefined();
+  });
 });
 
 describe('AssistantPage scopes', () => {

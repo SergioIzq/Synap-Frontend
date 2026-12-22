@@ -371,9 +371,11 @@ export class AppShellComponent {
   protected readonly reviewNav: NavItem = { path: '/app/revision', label: 'Revisión semanal', icon: 'pi pi-check-circle' };
   /** Los hábitos (habitos design.md D5). */
   protected readonly habitsNav: NavItem = { path: '/app/habitos', label: 'Hábitos', icon: 'pi pi-chart-line' };
-  /** Hoy · Bandeja · Notas · Ámbitos · Hábitos · Asistente · Recordatorios · Calendario · Revisión semanal. */
+  /** El diario (diario design.md D5). */
+  protected readonly journalNav: NavItem = { path: '/app/diario', label: 'Diario', icon: 'pi pi-pencil' };
+  /** Hoy · Bandeja · Notas · Ámbitos · Hábitos · Diario · Asistente · Recordatorios · Calendario · Revisión semanal. */
   protected readonly sideNav: NavItem[] = [
-    this.mainNav[0], this.inboxNav, this.mainNav[1], this.areasNav, this.habitsNav, ...this.mainNav.slice(2), this.reviewNav,
+    this.mainNav[0], this.inboxNav, this.mainNav[1], this.areasNav, this.habitsNav, this.journalNav, ...this.mainNav.slice(2), this.reviewNav,
   ];
   /**
    * Pestañas de la barra inferior: Hoy · Notas · Ámbitos · Asistente, con el «+» tras las dos
@@ -381,7 +383,7 @@ export class AppShellComponent {
    */
   protected readonly tabNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, this.mainNav[2]];
   /** En móvil la bandeja y la revisión van a «Más», que lleva el contador de la bandeja. */
-  protected readonly moreNav: NavItem[] = [this.inboxNav, this.habitsNav, this.reviewNav, this.mainNav[3], this.mainNav[4], this.settingsNav];
+  protected readonly moreNav: NavItem[] = [this.inboxNav, this.habitsNav, this.journalNav, this.reviewNav, this.mainNav[3], this.mainNav[4], this.settingsNav];
   protected readonly inboxCount = inject(InboxCountStore);
   protected readonly moreOpen = signal(false);
 
