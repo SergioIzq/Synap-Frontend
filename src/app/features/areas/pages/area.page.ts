@@ -14,9 +14,12 @@ import { TagModule } from 'primeng/tag';
 import { AreaDetail, AreaNode, Note, areaHex, areaIconClass } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
 import { NoteService } from '../../../core/services/api/note.service';
+import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { AreaGoalsComponent } from '../components/area-goals.component';
 import { AreaDialogComponent } from '../components/area-dialog.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
 import { AreaTasksComponent } from '../components/area-tasks.component';
+import { AreaGoalsStore } from '../store/area-goals.store';
 import { AreaTasksStore } from '../store/area-tasks.store';
 import { AreasStore } from '../store/areas.store';
 
@@ -31,9 +34,10 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
   selector: 'app-area-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [AreaTasksStore],
+  providers: [AreaTasksStore, AreaGoalsStore],
   imports: [
     AreaDialogComponent,
+    AreaGoalsComponent,
     AreaPickerComponent,
     AreaTasksComponent,
     ButtonModule,
@@ -206,6 +210,10 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       }
 
       <section>
+        <app-area-goals [areaId]="a.id" [canAdd]="!a.archived" />
+      </section>
+
+      <section>
         <app-area-tasks [areaId]="a.id" [canAdd]="!a.archived" />
       </section>
 
@@ -248,6 +256,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
 export class AreaPage {
   protected readonly store = inject(AreasStore);
   private readonly tasksStore = inject(AreaTasksStore);
+  private readonly goalsStore = inject(AreaGoalsStore);
   private readonly service = inject(AreaService);
   private readonly noteService = inject(NoteService);
   private readonly confirmation = inject(ConfirmationService);
@@ -303,6 +312,11 @@ export class AreaPage {
   });
 
   constructor() {
+    // Solo corre la última recarga registrada: la página recarga a la vez sus dos secciones.
+    onPullToRefresh(() => {
+      const id = this.area()?.id;
+      return id && Promise.all([this.tasksStore.load(id), this.goalsStore.load(id)]);
+    });
     void this.store.ensureLoaded();
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
@@ -321,6 +335,7 @@ export class AreaPage {
       this.state.set('found');
       this.store.reveal(id);
       void this.tasksStore.load(id);
+      void this.goalsStore.load(id);
       void this.loadNotes(id);
     } catch (err) {
       if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 400)) {

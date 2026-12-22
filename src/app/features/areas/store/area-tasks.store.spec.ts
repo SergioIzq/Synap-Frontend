@@ -98,6 +98,17 @@ describe('AreaTasksStore', () => {
     expect(notifications.success).toHaveBeenCalledWith('Tarea hecha', 'Se cancelaron 2 recordatorios pendientes.');
   });
 
+  it('avisa de un cambio guardado solo cuando el servidor lo confirma (objetivos-en-ambitos 2.5)', async () => {
+    await store.load('web');
+    taskService.setStatus.mockReturnValueOnce(throwError(() => new Error('sin red')));
+    await store.setStatus('a', 'done');
+    expect(store.savedChanges()).toBe(0);
+
+    taskService.setStatus.mockReturnValueOnce(of({ status: 'done', cancelledReminders: 0 }));
+    await store.setStatus('a', 'done');
+    expect(store.savedChanges()).toBe(1);
+  });
+
   it('completing a monthly task warns of the next date and shows the new one without reloading (tareas-recurrentes 2.4)', async () => {
     areaService.tasks.mockReturnValue(of([task('m', { dueDate: '2026-12-05', recurrence: 'monthly:5', checklistDone: 3, checklistTotal: 3 })]));
     await store.load('web');
