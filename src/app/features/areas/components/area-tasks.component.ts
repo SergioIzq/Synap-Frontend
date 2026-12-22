@@ -18,7 +18,6 @@ import {
 } from '../../../core/models';
 import { AreaTasksStore, TaskView } from '../store/area-tasks.store';
 import { ConfirmationService } from 'primeng/api';
-import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { SwipeDeleteDirective } from '../../../shared/directives/swipe-delete.directive';
 import { TaskQuickCreateComponent } from './task-quick-create.component';
 
@@ -300,10 +299,6 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
 export class AreaTasksComponent {
   protected readonly store = inject(AreaTasksStore);
   private readonly confirmation = inject(ConfirmationService);
-
-  constructor() {
-    onPullToRefresh(() => this.store.load(this.areaId()));
-  }
 
   /** Deslizar una tarea en el móvil: la misma confirmación que en su detalle (specs/experiencia-movil). */
   protected confirmDelete(task: TaskSummary): void {
