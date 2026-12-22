@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
   AiSettings,
+  AiUsage,
   ApiResult,
   BriefingSettings,
   CalendarSettings,
@@ -41,6 +42,13 @@ export class SettingsService {
 
   listModels(): Observable<LlmModel[]> {
     return this.http.get<ApiResult<LlmModel[]>>(`${this.apiUrl}/ai/models`).pipe(map((res) => res.value));
+  }
+
+  /** La API omite los campos nulos: un modelo sin `limit` es uno sin límite conocido. */
+  aiUsage(): Observable<AiUsage> {
+    return this.http
+      .get<ApiResult<AiUsage>>(`${this.apiUrl}/ai-usage`)
+      .pipe(map((res) => ({ ...res.value, models: (res.value.models ?? []).map((m) => ({ ...m, limit: m.limit ?? null })) })));
   }
 
   /** Null resets to the server's default model. */

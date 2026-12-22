@@ -8,6 +8,27 @@ export interface AiSettings {
   defaultGroqModel: string;
 }
 
+/** GET /api/settings/ai-usage: lo que ha gastado hoy el asistente (specs/user-settings). */
+export interface AiUsage {
+  day: string;
+  requests: number;
+  inputTokens: number;
+  /** Incluidos en `inputTokens`. */
+  cachedTokens: number;
+  outputTokens: number;
+  models: AiModelUsage[];
+}
+
+export interface AiModelUsage {
+  model: string;
+  requests: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  /** Null si Groq no ha comunicado ningún límite que siga vigente. */
+  limit: { total: number; remaining: number; resetsAt: string } | null;
+}
+
 /** A chat model the user's key can use (specs/user-settings "Choose the assistant model"). */
 export interface LlmModel {
   id: string;
