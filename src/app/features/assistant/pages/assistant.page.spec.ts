@@ -128,6 +128,30 @@ describe('action chips', () => {
     expect(chip.label).toBe('Diario consultado: del 14 al 20 de diciembre');
     expect(chip.link).toBeUndefined();
   });
+
+  it('enlaza la tarea creada a su detalle', () => {
+    const chip = actionChip({ type: 'taskCreated', taskId: 't1', title: 'Preparar la demo' });
+
+    expect(chip.label).toBe('Tarea creada: Preparar la demo');
+    expect(chip.link).toEqual(['/app/tareas', 't1']);
+  });
+
+  it('muestra la consulta de tareas sin enlace', () => {
+    const chip = actionChip({ type: 'tasksRead', text: 'Tareas consultadas: en Montrel' });
+
+    expect(chip.label).toBe('Tareas consultadas: en Montrel');
+    expect(chip.link).toBeUndefined();
+  });
+
+  it('enlaza el plan a «Planificar» en su día y ámbito, y dice «todos» si no se limitó', () => {
+    const text = 'Plan propuesto: miércoles 23 de diciembre';
+    const chip = actionChip({ type: 'dayPlanned', text, day: '2026-12-23', areaId: 'montrel' });
+
+    expect(chip.label).toBe(text);
+    expect(chip.link).toEqual(['/app/hoy/planificar']);
+    expect(chip.queryParams).toEqual({ dia: '2026-12-23', ambito: 'montrel' });
+    expect(actionChip({ type: 'dayPlanned', text, day: '2026-12-23' }).queryParams).toEqual({ dia: '2026-12-23', ambito: 'todos' });
+  });
 });
 
 describe('AssistantPage scopes', () => {
@@ -371,6 +395,22 @@ describe('AssistantPage scopes', () => {
       expect(actionLinks(harness)).toEqual([]);
       // But the chip itself is rendered in done-actions
       expect(harness.routeNativeElement!.querySelector('.done-actions')).not.toBeNull();
+    });
+
+    it('enlaza la tarea y el plan, y deja la consulta sin enlace', async () => {
+      const harness = await answerWith({
+        actions: [
+          { type: 'tasksRead', text: 'Tareas consultadas: todas las pendientes' },
+          { type: 'taskCreated', taskId: 't1', title: 'Demo' },
+          { type: 'dayPlanned', text: 'Plan propuesto: miércoles 23 de diciembre', day: '2026-12-23', areaId: 'a1' },
+        ],
+      });
+
+      expect(text(harness)).toContain('Tareas consultadas: todas las pendientes');
+      expect(actionLinks(harness)).toEqual([
+        { text: 'Tarea creada: Demo', href: '/app/tareas/t1' },
+        { text: 'Plan propuesto: miércoles 23 de diciembre', href: '/app/hoy/planificar?dia=2026-12-23&ambito=a1' },
+      ]);
     });
   });
 });

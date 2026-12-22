@@ -218,7 +218,11 @@ describe('AssistantStore', () => {
 
   it('keeps the actions of an answer across a reload', async () => {
     const store = createStore();
-    const actions = [{ type: 'noteCreated' as const, noteId: 'n9', title: 'Renovar SSL', tags: ['infra'] }];
+    const actions = [
+      { type: 'noteCreated' as const, noteId: 'n9', title: 'Renovar SSL', tags: ['infra'] },
+      { type: 'taskCreated' as const, taskId: 't1', title: 'Demo' },
+      { type: 'dayPlanned' as const, text: 'Plan propuesto: miércoles 23 de diciembre', day: '2026-12-23', areaId: 'a1' },
+    ];
     ask.mockReturnValue(of({ ...answer('ok', 'Apuntado.'), actions }));
 
     await store.ask('apúntame lo del SSL');

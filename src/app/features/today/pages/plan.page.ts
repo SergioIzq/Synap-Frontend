@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -221,6 +221,7 @@ export class PlanPage implements OnInit {
   private readonly confirmation = inject(ConfirmationService);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
 
@@ -242,6 +243,10 @@ export class PlanPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    const { queryParamMap: link } = this.route.snapshot;
+    this.store.openAt(link.get('dia'), link.get('ambito'));
+    this.day.set(this.store.day());
+    this.area.set(this.store.area() ?? '');
     await this.run(() => this.store.load());
   }
 
