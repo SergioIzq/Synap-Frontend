@@ -20,6 +20,7 @@ import { CompletionSoundService } from '../../../core/services/completion-sound.
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsStore } from '../store/settings.store';
 import { formatDateTime } from '../../../core/utils/dates';
+import { AiUsageComponent } from '../components/ai-usage.component';
 import { AccountSettingsComponent } from '../components/account-settings.component';
 import { MemorySettingsComponent } from '../components/memory-settings.component';
 import { BriefingSettingsComponent } from '../components/briefing-settings.component';
@@ -57,6 +58,7 @@ interface ModelOption {
     SelectButtonModule,
     ToggleSwitchModule,
     AccountSettingsComponent,
+    AiUsageComponent,
     MemorySettingsComponent,
     CalendarSettingsComponent,
     TelegramSettingsComponent,
@@ -287,6 +289,7 @@ interface ModelOption {
                 </p>
               }
             </div>
+            <app-ai-usage [keyUpdatedAt]="settings.ai.groqKeyUpdatedAt" />
           }
         </p-card>
 

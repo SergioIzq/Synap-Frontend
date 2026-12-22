@@ -40,6 +40,7 @@ describe('SettingsStore', () => {
 
   beforeEach(() => {
     service = {
+      aiUsage: vi.fn(),
       get: vi.fn(() => of({ email: 'a@b.c', ai: NO_KEY })),
       saveGroqKey: vi.fn(() => of(WITH_KEY)),
       deleteGroqKey: vi.fn(() => of(NO_KEY)),

@@ -134,6 +134,14 @@ describe('SettingsService', () => {
     expect(await promise).toEqual(CALENDAR_SETTINGS_CONNECTED);
   });
 
+  it('aiUsage() lee el consumo y repone el límite que la API omite', async () => {
+    const promise = firstValueFrom(service.aiUsage());
+    const model = { model: 'm', requests: 1, inputTokens: 2, cachedTokens: 0, outputTokens: 3 };
+    const usage = { day: '2026-12-22', requests: 1, inputTokens: 2, cachedTokens: 0, outputTokens: 3 };
+    http.expectOne({ method: 'GET', url: `${base}/ai-usage` }).flush({ value: { ...usage, models: [model] } });
+    expect(await promise).toEqual({ ...usage, models: [{ ...model, limit: null }] });
+  });
+
   it('disconnectCalendar() issues a DELETE and reports it as not connected', async () => {
     const promise = firstValueFrom(service.disconnectCalendar());
     http.expectOne({ method: 'DELETE', url: `${base}/calendar` }).flush({ value: CALENDAR_SETTINGS_EMPTY });
