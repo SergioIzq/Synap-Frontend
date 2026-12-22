@@ -55,4 +55,31 @@ describe('CalendarService', () => {
     expect(req.request.body).toEqual({ areaId: 'area-1' });
     req.flush(null);
   });
+
+  it('los bloques de tiempo van a la tarea o al evento, con las horas en UTC', () => {
+    const api = {
+      eventId: 'b1', calendarId: 'cal-1', calendarName: 'Personal', color: '#fff', startUtc: '2027-01-14T10:00:00', endUtc: null,
+      isAllDay: false, isRecurring: false, movable: true,
+    };
+    const blocks = `${environment.apiUrl}/tasks/t1/blocks`;
+    const [start, end] = [new Date('2027-01-14T10:00:00Z'), new Date('2027-01-14T11:00:00Z')];
+    const value = (v: unknown) => ({ isSuccess: true, isFailure: false, value: v });
+
+    service.listBlocks('t1').subscribe(([b]) => expect([b.start, b.end]).toEqual([start.toISOString(), start.toISOString()]));
+    http.expectOne({ method: 'GET', url: blocks }).flush(value([api]));
+
+    const body = { id: 'r1', calendarId: 'cal-1', startUtc: start.toISOString(), endUtc: end.toISOString() };
+    service.reserveBlock('t1', body).subscribe();
+    const reserve = http.expectOne({ method: 'POST', url: blocks });
+    expect(reserve.request.body).toEqual(body);
+    reserve.flush(value(api));
+
+    service.moveBlock('b1', start, end).subscribe();
+    const move = http.expectOne({ method: 'PUT', url: `${base}/blocks/b1` });
+    expect(move.request.body).toEqual({ startUtc: start.toISOString(), endUtc: end.toISOString() });
+    move.flush(value(api));
+
+    service.removeBlock('b1').subscribe();
+    http.expectOne({ method: 'DELETE', url: `${base}/blocks/b1` }).flush(null);
+  });
 });

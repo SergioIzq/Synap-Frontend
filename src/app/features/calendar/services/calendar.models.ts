@@ -31,6 +31,37 @@ export interface CalendarEventDto {
   color: string;
   areaId: string | null;
   areaName: string | null;
+  /** Solo en los bloques de tiempo de una tarea propia (specs/bloques-de-tiempo). */
+  block?: CalendarEventBlock | null;
+}
+
+export interface CalendarEventBlock {
+  eventId: string;
+  taskId: string;
+  taskDone: boolean;
+  /** No ha terminado, no se repite y no dura todo el día. */
+  movable: boolean;
+}
+
+/** Un bloque de tiempo reservado para una tarea; `start`/`end` son ISO con zona (UTC). */
+export interface TimeBlock {
+  eventId: string;
+  calendarId: string;
+  calendarName: string;
+  color: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  recurring: boolean;
+  movable: boolean;
+}
+
+export interface ReserveBlockRequest {
+  /** Lo elige la web: repetir la reserva con el mismo id no la duplica. */
+  id: string;
+  calendarId: string;
+  startUtc: string;
+  endUtc: string;
 }
 
 export interface CalendarEventsResponse {
@@ -67,6 +98,19 @@ export interface ApiCalendarEvent {
   areaId: string | null;
   areaName: string | null;
   color: string;
+  block?: CalendarEventBlock | null;
+}
+
+export interface ApiTimeBlock {
+  eventId: string;
+  calendarId: string;
+  calendarName: string;
+  color: string;
+  startUtc: string;
+  endUtc: string | null;
+  isAllDay: boolean;
+  isRecurring: boolean;
+  movable: boolean;
 }
 
 export interface ApiCalendarEventsResponse {

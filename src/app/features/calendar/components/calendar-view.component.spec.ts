@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { CalendarViewComponent, toFcTask } from './calendar-view.component';
+import { MessageService } from 'primeng/api';
+import { CalendarViewComponent, toFcEvent, toFcTask } from './calendar-view.component';
 import { TaskSummary } from '../../../core/models';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
+import { CalendarService } from '../services/calendar.service';
+import { TimeBlockActions } from '../services/time-block-actions.service';
 import { AreasStore } from '../../areas/store/areas.store';
 
 const areasStub = {
@@ -15,6 +18,8 @@ const areasStub = {
   ensureLoaded: vi.fn().mockResolvedValue(undefined),
 };
 
+const actions = { move: vi.fn(), confirmRemove: vi.fn() };
+
 const calendarStub = (): CalendarDto => ({
   id: 'cal-1', name: 'Personal', color: '#3b82f6', areaId: null, enabled: true, lastSyncedAt: null,
 });
@@ -23,6 +28,7 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
   return {
     loadCalendars: vi.fn().mockResolvedValue(undefined),
     loadEvents: vi.fn().mockResolvedValue(undefined),
+    refreshEvents: vi.fn().mockResolvedValue(undefined),
     requestSync: vi.fn().mockResolvedValue(undefined),
     setArea: vi.fn(),
     toggleCalendarVisibility: vi.fn(),
@@ -48,7 +54,7 @@ describe('CalendarViewComponent', () => {
   it('shows no-calendar message when user has no calendars', async () => {
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: makeStoreSpy([]) }, { provide: AreasStore, useValue: areasStub }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: makeStoreSpy([]) }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     fixture.detectChanges();
@@ -63,7 +69,7 @@ describe('CalendarViewComponent', () => {
     const spy = makeStoreSpy([calendarStub()]);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     // Avoid FullCalendar DOM rendering in unit tests (needs a real DOM)
@@ -80,7 +86,7 @@ describe('CalendarViewComponent', () => {
     const spy = makeStoreSpy(twoCalendars);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
@@ -96,7 +102,7 @@ describe('CalendarViewComponent', () => {
     const spy = makeStoreSpy([calendarStub()]);
     TestBed.configureTestingModule({
       imports: [CalendarViewComponent],
-      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }],
+      providers: [provideRouter([]), { provide: CalendarStore, useValue: spy }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
     });
     const fixture = TestBed.createComponent(CalendarViewComponent);
     vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
@@ -109,6 +115,75 @@ describe('CalendarViewComponent', () => {
     input.click();
     fixture.detectChanges();
     expect(spy.setShowTasks).toHaveBeenCalledWith(false);
+  });
+
+  /** specs/bloques-de-tiempo «Bloques en la vista Calendario» y «Arrastrar un bloque». */
+  describe('bloques de tiempo', () => {
+    const start = '2027-01-14T10:00:00Z';
+    const event = (over: Partial<CalendarEventDto> = {}): CalendarEventDto => ({
+      id: 'e1', calendarId: 'cal-1', title: 'Preparar la demo', start, end: '2027-01-14T11:30:00Z', allDay: false, date: null,
+      location: null, description: null, recurring: false, color: '#3b82f6', areaId: null, areaName: null, ...over,
+    });
+    const block = { eventId: 'b1', taskId: 't1', taskDone: false, movable: true };
+    interface Fc { startEditable: boolean; durationEditable: boolean; classNames: string[] }
+    interface View {
+      selectedEvent: { set(e: CalendarEventDto | null): void; (): CalendarEventDto | null };
+      saveDragged(e: object, revert: () => void): Promise<void>;
+    }
+
+    function render(events: CalendarEventDto[]) {
+      const store = makeStoreSpy([calendarStub()], events);
+      TestBed.configureTestingModule({
+        imports: [CalendarViewComponent],
+        providers: [provideRouter([]), { provide: CalendarStore, useValue: store }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
+      });
+      const fixture = TestBed.createComponent(CalendarViewComponent);
+      const view = fixture.componentInstance as unknown as View;
+      vi.spyOn(view as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
+      fixture.detectChanges();
+      return { fixture, view, store };
+    }
+
+    it('solo se arrastran los bloques que pueden moverse', () => {
+      const editable = (e: CalendarEventDto) => { const fc = toFcEvent(e) as Fc; return [fc.startEditable, fc.durationEditable]; };
+      expect(editable(event({ block }))).toEqual([true, true]);
+      expect(editable(event({ block: { ...block, movable: false } }))).toEqual([false, false]);
+      expect(editable(event())).toEqual([false, false]);
+      expect((toFcEvent(event()) as Fc).classNames).toEqual([]);
+      expect((toFcEvent(event({ block: { ...block, taskDone: true } })) as Fc).classNames).toEqual(['synap-block', 'synap-block--done']);
+    });
+
+    it('al soltarlo se guarda la hora nueva y se releen los eventos', async () => {
+      const { view, store } = render([event({ block })]);
+      const [from, to, revert] = [new Date('2027-01-16T16:00:00Z'), new Date('2027-01-16T17:30:00Z'), vi.fn()];
+      actions.move.mockResolvedValue(true);
+      await view.saveDragged({ start: from, end: to, extendedProps: { blockId: 'b1' } }, revert);
+      expect(actions.move).toHaveBeenCalledWith('b1', from, to);
+      expect(revert).not.toHaveBeenCalled();
+      expect(store.refreshEvents).toHaveBeenCalled();
+    });
+
+    it('si no puede guardarse vuelve a donde estaba', async () => {
+      const { view, store } = render([event({ block })]);
+      const revert = vi.fn();
+      actions.move.mockResolvedValue(false);
+      await view.saveDragged({ start: new Date(start), end: null, extendedProps: { blockId: 'b1' } }, revert);
+      expect(revert).toHaveBeenCalledOnce();
+      expect(store.refreshEvents).toHaveBeenCalled();
+    });
+
+    it('el panel ofrece abrir, mover y quitar un bloque, y nada en un evento normal', async () => {
+      const { fixture, view } = render([]);
+      const labels = async (e: CalendarEventDto) => {
+        view.selectedEvent.set(e);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return fixture.debugElement.queryAll(By.css('.event-panel .actions button')).map((b) => b.nativeElement.textContent.trim());
+      };
+      expect(await labels(event({ block }))).toEqual(['Abrir tarea', 'Mover', 'Quitar']);
+      expect(await labels(event({ recurring: true, block: { ...block, movable: false } }))).toEqual(['Abrir tarea']);
+      expect(await labels(event())).toEqual([]);
+    });
   });
 
   describe('toFcTask', () => {
