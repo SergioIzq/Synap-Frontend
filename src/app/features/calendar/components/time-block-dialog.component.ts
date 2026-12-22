@@ -141,12 +141,12 @@ export class TimeBlockDialogComponent {
       .subscribe((titles) => this.overlaps.set(titles));
   }
 
-  openReserve(taskId: string, title: string, areaId: string): void {
+  openReserve(taskId: string, title: string, areaId: string, estimatedMinutes: number | null = null): void {
     this.taskId = taskId;
     this.reservationId = crypto.randomUUID();
     this.moving.set(null);
     this.calendarId.set(proposedCalendar(this.calendars(), this.areas.rootIdOf(areaId)));
-    this.show(title, nextHalfHour(new Date()), 60);
+    this.show(title, nextHalfHour(new Date()), estimatedMinutes ?? 60);
   }
 
   openMove(block: MovedBlock, title: string): void {

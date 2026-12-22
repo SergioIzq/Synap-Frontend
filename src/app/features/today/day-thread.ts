@@ -1,5 +1,5 @@
-import { TodayEvent, TodayReminder, TodayView } from '../../core/models';
-import { parseApiDate } from '../../core/utils/dates';
+import { TodayCalendarState, TodayEvent, TodayReminder, TodayView } from '../../core/models';
+import { formatDateTime, parseApiDate } from '../../core/utils/dates';
 
 /** La línea cubre al menos estas horas (specs/vista-hoy «Línea de tiempo del día»). */
 const FIRST_HOUR = 8;
@@ -119,11 +119,20 @@ export function buildDayThread(events: readonly TodayEvent[], reminders: readonl
   };
 }
 
-function eventTime(from: number, to: number, dayStart: number, dayEnd: number): string {
+export function eventTime(from: number, to: number, dayStart: number, dayEnd: number): string {
   if (from < dayStart && to > dayEnd) return 'Todo el día';
   if (from < dayStart) return `Hasta las ${clock(to)}`;
   if (to > dayEnd) return `Desde las ${clock(from)}`;
   return to > from ? `${clock(from)} a ${clock(to)}` : clock(from);
+}
+
+/** El aviso de que la copia del calendario está atrasada, o vacío si está al día. */
+export function calendarStaleNotice(calendar: TodayCalendarState | null): string {
+  if (!calendar?.isStale) return '';
+  const since = calendar.lastSyncedAt ? `desde el ${formatDateTime(calendar.lastSyncedAt)}` : 'todavía';
+  return calendar.needsReconnect
+    ? `El calendario no se sincroniza ${since}: vuelve a conectarlo en Configuración.`
+    : `El calendario no se sincroniza ${since}.`;
 }
 
 const WORDS = ['cero', '', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];

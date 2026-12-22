@@ -53,6 +53,16 @@ describe('CreateTaskDialogComponent', () => {
     expect(dialog['visible']()).toBe(false);
   });
 
+  it('envía la duración estimada si se elige', async () => {
+    const { dialog, create } = setup([casa]);
+    dialog['title'].set('Pedir cita');
+    dialog['areaId'].set('a1');
+    dialog['estimatedMinutes'].set(90);
+    await dialog['save']();
+
+    expect(create).toHaveBeenCalledWith('a1', { title: 'Pedir cita', estimatedMinutes: 90 });
+  });
+
   it('si falla, lo dice y conserva lo escrito', async () => {
     const { dialog, created } = setup([casa], vi.fn(() => throwError(() => new Error('x'))));
     dialog['title'].set('Pedir cita');

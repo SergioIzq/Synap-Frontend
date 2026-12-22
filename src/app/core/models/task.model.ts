@@ -41,6 +41,8 @@ export interface TaskSummary {
   createdAt: string;
   /** Cómo se repite (tareas-recurrentes); null si no se repite. */
   recurrence?: string | null;
+  /** Duración estimada en minutos; null o ausente si no se ha estimado. */
+  estimatedMinutes?: number | null;
 }
 
 export interface ChecklistItem {
@@ -60,6 +62,7 @@ export interface TaskDetail {
   dueDate: string | null;
   /** «daily», «weekly:<0-6>» (0 = lunes) o «monthly:<1-28>»; null si no se repite. */
   recurrence: string | null;
+  estimatedMinutes?: number | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -88,6 +91,18 @@ export interface TaskInput {
    * reemplaza todos los campos y una ausente deja la tarea sin repetición.
    */
   recurrence?: string | null;
+  /** Minutos, múltiplo de 15. Al editar se envía siempre, por lo mismo que la repetición. */
+  estimatedMinutes?: number | null;
+}
+
+/** Las duraciones que ofrece la web; la API admite cualquier múltiplo de 15 hasta 12 horas. */
+export const ESTIMATE_OPTIONS: readonly number[] = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
+/** «1 h 30 min». */
+export function durationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
 }
 
 /** La tarea creada al completar una que se repite (tareas-recurrentes D4). */

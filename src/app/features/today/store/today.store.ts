@@ -107,8 +107,9 @@ export class TodayStore {
             status: task.status,
             priority: task.priority,
             dueDate: nextDayIso(view.date),
-            // El PUT reemplaza todos los campos: sin esto perdería la repetición.
+            // El PUT reemplaza todos los campos: sin esto perdería la repetición y la duración.
             recurrence: task.recurrence,
+            estimatedMinutes: task.estimatedMinutes,
           }),
         );
       },

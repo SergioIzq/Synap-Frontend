@@ -54,6 +54,15 @@ describe('TaskQuickCreateComponent', () => {
     fixture.detectChanges();
   });
 
+  it('envía la duración estimada y vuelve a «Sin estimar» al crear', async () => {
+    await type(titleInput(), 'Preparar la demo');
+    fixture.componentInstance['estimatedMinutes'].set(90);
+    await submit();
+
+    expect(store.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Preparar la demo', estimatedMinutes: 90 }));
+    expect(fixture.componentInstance['estimatedMinutes']()).toBeNull();
+  });
+
   it('stays folded until a title is typed', async () => {
     expect(el.querySelector('.more')).toBeNull();
 

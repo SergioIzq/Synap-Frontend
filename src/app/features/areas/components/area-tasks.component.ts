@@ -13,6 +13,7 @@ import {
   TaskStatus,
   TaskSummary,
   describeRecurrence,
+  durationLabel,
   formatDueDate,
   isOverdue,
   todayIso,
@@ -290,6 +291,9 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
           <i class="pi pi-calendar" style="font-size: var(--synap-text-xs)"></i> {{ due(task) }}
         </span>
       }
+      @if (task.estimatedMinutes) {
+        <span class="chip" title="Duración estimada"><i class="pi pi-stopwatch" style="font-size: var(--synap-text-xs)" aria-hidden="true"></i> {{ duration(task.estimatedMinutes) }}</span>
+      }
       @if (task.recurrence) {
         <span class="chip" [attr.title]="ruleOf(task.recurrence)" [attr.aria-label]="'Se repite: ' + ruleOf(task.recurrence)">
           <i class="pi pi-replay" style="font-size: var(--synap-text-xs)"></i>
@@ -327,6 +331,7 @@ export class AreaTasksComponent {
   readonly canAdd = input(true);
 
   protected readonly statuses = TASK_STATUSES;
+  protected readonly duration = durationLabel;
   protected readonly listStatuses = TASK_STATUSES;
   protected readonly views: { label: string; value: TaskView }[] = [
     { label: 'Lista', value: 'list' },

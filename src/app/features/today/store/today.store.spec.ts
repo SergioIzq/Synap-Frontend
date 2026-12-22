@@ -145,14 +145,14 @@ describe('TodayStore', () => {
   });
 
   /** tareas-recurrentes: el PUT reemplaza todos los campos y no debe perder la repetición. */
-  it('«Para mañana» conserva la repetición', async () => {
-    tasks.get.mockReturnValue(of({ id: 'task-1', title: 'Regar', description: null, status: 'todo', priority: 'medium', dueDate: '2026-12-10', recurrence: 'daily' }));
+  it('«Para mañana» conserva la repetición y la duración estimada', async () => {
+    tasks.get.mockReturnValue(of({ id: 'task-1', title: 'Regar', description: null, status: 'todo', priority: 'medium', dueDate: '2026-12-10', recurrence: 'daily', estimatedMinutes: 45 }));
     tasks.update.mockReturnValue(of({ status: 'todo', cancelledReminders: 0 }));
     store = create();
     await store.load();
     await store.postpone('task-1');
 
-    expect(tasks.update).toHaveBeenCalledWith('task-1', expect.objectContaining({ recurrence: 'daily' }));
+    expect(tasks.update).toHaveBeenCalledWith('task-1', expect.objectContaining({ recurrence: 'daily', estimatedMinutes: 45 }));
   });
 
   it('completar una tarea que se repite avisa de cuándo vence la siguiente', async () => {

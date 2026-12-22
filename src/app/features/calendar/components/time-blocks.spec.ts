@@ -99,13 +99,14 @@ describe('Bloques de tiempo', () => {
       fixture.detectChanges();
     }
 
-    async function render(blocks: TimeBlock[], done = false): Promise<void> {
+    async function render(blocks: TimeBlock[], done = false, estimatedMinutes: number | null = null): Promise<void> {
       service.listBlocks.mockReturnValue(of(blocks));
       fixture = TestBed.createComponent(TaskBlocksComponent);
       fixture.componentRef.setInput('taskId', 'demo');
       fixture.componentRef.setInput('taskTitle', 'Preparar la demo');
       fixture.componentRef.setInput('areaId', 'proyecto');
       fixture.componentRef.setInput('done', done);
+      fixture.componentRef.setInput('estimatedMinutes', estimatedMinutes);
       await settle();
     }
 
@@ -146,6 +147,18 @@ describe('Bloques de tiempo', () => {
       expect(fixture.nativeElement.querySelectorAll('li').length).toBe(1);
       expect(localStorage.getItem('time_block_calendar')).toBe('trabajo');
     }, 15_000);
+
+    it('propone la duración estimada de la tarea', async () => {
+      await render([], false, 45);
+      service.reserveBlock.mockReturnValue(of(block('b1', 2)));
+      button('Reservar tiempo')!.click();
+      await settle();
+      submit().click();
+      await settle();
+
+      const [, body] = service.reserveBlock.mock.calls[0];
+      expect(Date.parse(body.endUtc) - Date.parse(body.startUtc)).toBe(45 * 60_000);
+    });
 
     it('si falla sigue abierto con lo elegido y el error, y al reintentar repite el mismo id', async () => {
       await render([]);
