@@ -37,6 +37,7 @@ import { NotesStore } from '../../notes/store/notes.store';
 import { SettingsStore } from '../../settings/store/settings.store';
 import { AssistantStore } from '../store/assistant.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
+import { ALL_AREAS } from '../../today/plan-link';
 
 /** Preview used for a note without a title (same length as the backend's source titles). */
 const PREVIEW_CHARS = 60;
@@ -80,6 +81,7 @@ export interface ActionChip {
   /** Absent for actions with no navigation target (e.g. calendarRead). */
   link?: string[];
   fragment?: string;
+  queryParams?: Record<string, string>;
 }
 
 /** specs/ai-assistant "Actions shown in the answer". */
@@ -115,6 +117,22 @@ export function actionChip(action: AssistantAction): ActionChip {
       return { label: action.text ?? 'Calendario consultado', icon: 'pi pi-calendar' };
     case 'journalRead':
       return { label: action.text ?? 'Diario consultado', icon: 'pi pi-pencil' };
+    case 'taskCreated':
+      return {
+        label: `Tarea creada: ${action.title?.trim() || 'una tarea'}`,
+        icon: 'pi pi-check-square',
+        link: action.taskId ? ['/app/tareas', action.taskId] : undefined,
+      };
+    case 'tasksRead':
+      return { label: action.text ?? 'Tareas consultadas', icon: 'pi pi-list-check' };
+    case 'dayPlanned':
+      return {
+        label: action.text ?? 'Plan propuesto',
+        icon: 'pi pi-calendar-clock',
+        link: ['/app/hoy/planificar'],
+        // Sin ámbito se dice «todos»: si no, la página pondría el elegido en «Hoy» y no sería el mismo plan.
+        queryParams: { ...(action.day ? { dia: action.day } : {}), ambito: action.areaId ?? ALL_AREAS },
+      };
   }
 }
 
@@ -170,7 +188,8 @@ interface PickerOption {
 
       a { text-decoration: none; max-width: 100%; }
       ::ng-deep .p-chip { cursor: pointer; font-size: var(--synap-text-xs); max-width: 100%; }
-      ::ng-deep .p-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* Entero aunque ocupe dos líneas: al final van el día, el periodo o el lugar. */
+      ::ng-deep .p-chip-label { overflow-wrap: anywhere; }
     }
 
     .answer-actions { display: flex; justify-content: flex-end; margin-top: 0.25rem; }
@@ -519,7 +538,7 @@ interface PickerOption {
           @for (action of answer.actions; track $index) {
             @let chip = actionChip(action);
             @if (chip.link) {
-              <a [routerLink]="chip.link" [fragment]="chip.fragment" [attr.aria-label]="chip.label">
+              <a [routerLink]="chip.link" [queryParams]="chip.queryParams" [fragment]="chip.fragment" [attr.aria-label]="chip.label">
                 <p-chip [label]="chip.label" [icon]="chip.icon" />
               </a>
             } @else {

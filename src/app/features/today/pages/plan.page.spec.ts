@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
-import { DayPlan } from '../../../core/models';
+import { DayPlan, nextDayIso, todayIso } from '../../../core/models';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AreasStore } from '../../areas/store/areas.store';
@@ -87,6 +87,17 @@ describe('PlanPage', () => {
     expect(text()).toContain('1 tarea ya tiene tiempo reservado');
     expect(button('Reservar 2 bloques')).toBeDefined();
     expect(service.get.mock.calls[0][0].areaId).toBe('montrel');
+  });
+
+  it('se abre en el día y el ámbito del enlace, y los selectores lo muestran', async () => {
+    const id = '7a1f0c52-6f0e-4c55-9a3b-0d9f5f1c2e11';
+    const tomorrow = nextDayIso(todayIso());
+    vi.spyOn(TestBed.inject(ActivatedRoute).snapshot, 'queryParamMap', 'get').mockReturnValue(convertToParamMap({ dia: tomorrow, ambito: id }));
+    (TestBed.inject(AreasStore).roots as unknown as ReturnType<typeof signal<unknown[]>>).set([{ id, name: 'Casa' }]);
+    await render(dayPlan());
+    expect(service.get.mock.calls[0][0]).toMatchObject({ date: tomorrow, areaId: id });
+    expect(el().querySelector('.settings p-select')!.textContent).toContain('Casa');
+    expect(el().querySelector('.settings [aria-pressed="true"]')!.textContent).toContain('Mañana');
   });
 
   it('lista aparte las que no caben, con su duración', async () => {

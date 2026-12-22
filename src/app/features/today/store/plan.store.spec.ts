@@ -8,6 +8,7 @@ import { AreasStore } from '../../areas/store/areas.store';
 import { CalendarDto, ReserveBlockRequest } from '../../calendar/services/calendar.models';
 import { CalendarService } from '../../calendar/services/calendar.service';
 import { CalendarStore } from '../../calendar/store/calendar.store';
+import { ALL_AREAS } from '../plan-link';
 import { DEFAULT_HOURS, PLAN_HOURS_KEY, PlanStore, hoursError, initialDay } from './plan.store';
 import { dayPlan, planCalendar, planEvent, planItem, reservedBlock } from './plan.testing';
 import { TodayStore } from './today.store';
@@ -52,6 +53,44 @@ describe('PlanStore', () => {
     expect(service.get).toHaveBeenLastCalledWith({ date: todayIso(), hours: DEFAULT_HOURS, areaId: 'montrel' });
     await store.setDay('tomorrow');
     expect(service.get).toHaveBeenLastCalledWith({ date: nextDayIso(todayIso()), hours: DEFAULT_HOURS, areaId: 'montrel' });
+  });
+
+  describe('al abrir desde un enlace', () => {
+    const area = '7a1f0c52-6f0e-4c55-9a3b-0d9f5f1c2e11';
+    const tomorrow = nextDayIso(todayIso());
+    const asked = () => service.get.mock.calls.map(([query]) => [query.date, query.areaId]);
+
+    it('usa el día y el ámbito que indica', async () => {
+      const store = create('casa');
+      store.openAt(tomorrow, area);
+      await store.load();
+      store.openAt(todayIso(), ALL_AREAS);
+      await store.load();
+      expect(asked()).toEqual([[tomorrow, area], [todayIso(), null]]);
+    });
+
+    it.each([[null, null], ['2020-01-01', ''], ['mañana', 'montrel'], [nextDayIso(tomorrow), '../x']])('ignora %s y %s', (day, areaId) => {
+      const store = create('casa');
+      const byDefault = store.day();
+      store.openAt(day, areaId);
+      expect([store.day(), store.area()]).toEqual([byDefault, 'casa']);
+    });
+
+    it('con un ámbito ajeno vuelve al de «Hoy», y si tampoco existe, a todos', async () => {
+      const store = create('casa');
+      const plan = of(dayPlan());
+      service.get.mockImplementation((query: { areaId: string | null }) => (query.areaId === 'casa' ? plan : rejected(404)));
+      store.openAt(tomorrow, area);
+      await store.load();
+      expect(asked()).toEqual([[tomorrow, area], [tomorrow, 'casa']]);
+      expect(store.error()).toBeNull();
+
+      service.get.mockImplementation((query: { areaId: string | null }) => (query.areaId ? rejected(404) : plan));
+      store.openAt(tomorrow, area);
+      await store.load();
+      expect(store.area()).toBeNull();
+      expect(store.error()).toBeNull();
+    });
   });
 
   it('abre mañana si el horario de hoy ya ha terminado', () => {

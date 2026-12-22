@@ -18,7 +18,16 @@ export interface AssistantSource {
 }
 
 /** What the assistant did while answering (assistant-agent-foundations design.md Decision 9). */
-export type AssistantActionType = 'noteCreated' | 'tagsAdded' | 'memorySaved' | 'reminderCreated' | 'calendarRead' | 'journalRead';
+export type AssistantActionType =
+  | 'noteCreated'
+  | 'tagsAdded'
+  | 'memorySaved'
+  | 'reminderCreated'
+  | 'calendarRead'
+  | 'journalRead'
+  | 'taskCreated'
+  | 'tasksRead'
+  | 'dayPlanned';
 
 export interface AssistantAction {
   type: AssistantActionType;
@@ -32,6 +41,11 @@ export interface AssistantAction {
   dueAt?: string | null;
   /** reminderCreated: the stored recurrence, null for a one-off. */
   recurrence?: string | null;
+  /** taskCreated: la tarea, para enlazar a su detalle. */
+  taskId?: string | null;
+  /** dayPlanned: el día (yyyy-MM-dd) y, si el plan se limitó a uno, el ámbito. */
+  day?: string | null;
+  areaId?: string | null;
 }
 
 export interface AssistantAnswer {
