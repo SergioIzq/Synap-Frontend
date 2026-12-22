@@ -76,6 +76,13 @@ export class AreaTasksStore {
   /** Checklists ya desplegadas en la lista, por tarea: se piden la primera vez que se abren. */
   private readonly _checklists = signal<Record<string, ChecklistItem[]>>({});
 
+  /**
+   * Sube cuando el servidor ya guardó un cambio de estado o un borrado, no con el cambio optimista:
+   * quien dependa de las tareas (los objetivos) puede volver a leer.
+   */
+  private readonly _savedChanges = signal(0);
+
+  readonly savedChanges = this._savedChanges.asReadonly();
   readonly tasks = this._tasks.asReadonly();
   readonly includeDescendants = this._includeDescendants.asReadonly();
   readonly view = this._view.asReadonly();
@@ -137,6 +144,7 @@ export class AreaTasksStore {
     const areaId = this._areaId();
     try {
       await firstValueFrom(this.taskService.delete(taskId));
+      this._savedChanges.update((n) => n + 1);
       this.notifications.success('Tarea eliminada');
       await Promise.all([areaId ? this.load(areaId) : undefined, this.areasStore.refreshCounters()]);
     } catch (err) {
@@ -156,6 +164,7 @@ export class AreaTasksStore {
     this._tasks.set(before.map((t) => (t.id === taskId ? { ...t, status } : t)));
     try {
       const change = await firstValueFrom(this.taskService.setStatus(taskId, status));
+      this._savedChanges.update((n) => n + 1);
       announceStatusChange(this.notifications, change);
       const next = nextOccurrenceOf(task, change);
       if (next) {
