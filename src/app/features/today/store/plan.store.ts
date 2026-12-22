@@ -9,6 +9,7 @@ import { TimeBlock } from '../../calendar/services/calendar.models';
 import { CalendarService } from '../../calendar/services/calendar.service';
 import { proposedCalendar, rememberCalendar, toInputs, toRange } from '../../calendar/services/time-blocks';
 import { CalendarStore } from '../../calendar/store/calendar.store';
+import { ALL_AREAS } from '../plan-link';
 import { TodayStore } from './today.store';
 
 export const PLAN_HOURS_KEY = 'plan_hours';
@@ -37,6 +38,7 @@ export interface PlanEntry extends PlanAdjustment {
 }
 
 const TIME = /^\d{2}:\d{2}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function readHours(): PlanHours {
   try {
@@ -93,6 +95,8 @@ export class PlanStore {
   private readonly _loading = signal(false);
   private readonly _saving = signal(false);
   private readonly _error = signal<string | null>(null);
+  /** El ámbito al que se vuelve si el del enlace no es del usuario. */
+  private areaBeforeLink: string | null = null;
   /** Solo vale la respuesta de la última petición. */
   private request = 0;
 
@@ -129,6 +133,23 @@ export class PlanStore {
     );
   });
 
+  /**
+   * Lo que indica un enlace a la página, antes de la primera carga. Un día que no es hoy ni mañana o un
+   * ámbito que no lo es se ignoran; si el ámbito no es del usuario, se sabrá al cargar.
+   */
+  openAt(day: string | null, area: string | null): void {
+    const today = todayIso();
+    if (day === today) this._day.set('today');
+    else if (day === nextDayIso(today)) this._day.set('tomorrow');
+
+    if (area === ALL_AREAS) {
+      this._area.set(null);
+    } else if (area && UUID.test(area)) {
+      this.areaBeforeLink = this._area();
+      this._area.set(area);
+    }
+  }
+
   async load(): Promise<void> {
     const invalid = hoursError(this._hours());
     const request = ++this.request;
@@ -151,9 +172,11 @@ export class PlanStore {
       if (request === this.request) this.show(plan);
     } catch (err) {
       if (request !== this.request) return;
-      // El ámbito recordado de «Hoy» puede haberse archivado o borrado: se vuelve a «Todos».
+      // El ámbito del enlace puede no ser del usuario, y el recordado de «Hoy» haberse archivado o
+      // borrado: se vuelve al anterior y, sin él, a «Todos».
       if (this._area() && (err as { status?: number } | null)?.status === 404) {
-        this._area.set(null);
+        this._area.set(this.areaBeforeLink);
+        this.areaBeforeLink = null;
         await this.load();
         return;
       }
@@ -172,6 +195,7 @@ export class PlanStore {
 
   async setArea(area: string | null): Promise<void> {
     if (this._saving()) return;
+    this.areaBeforeLink = null;
     this._area.set(area);
     await this.load();
   }
