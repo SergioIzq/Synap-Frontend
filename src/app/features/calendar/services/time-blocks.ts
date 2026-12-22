@@ -1,3 +1,4 @@
+import { durationLabel } from '../../../core/models';
 import { utcIsoToLocalInput } from '../../../core/utils/dates';
 import { CalendarDto, CalendarEventDto } from './calendar.models';
 
@@ -26,12 +27,6 @@ export function toRange(day: string, time: string, minutes: number): TimeRange |
   const start = new Date(`${day}T${time}`);
   if (!day || !time || Number.isNaN(start.getTime())) return null;
   return { start, end: new Date(start.getTime() + minutes * 60_000) };
-}
-
-export function durationLabel(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
 }
 
 /** Las duraciones del selector, más la que ya tenga el bloque si es otra. */
