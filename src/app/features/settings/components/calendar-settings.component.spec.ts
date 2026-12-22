@@ -87,7 +87,7 @@ describe('CalendarSettingsComponent', () => {
 
     expect(text(fixture)).toContain('Sin conectar');
     expect(text(fixture)).toContain('CalDAV');
-    expect(text(fixture)).toContain('no guarda ningún evento');
+    expect(text(fixture)).toContain('solo escribe los bloques de tiempo que tú reserves');
   });
 
   /** specs/calendar-integration "Connection state shown". */

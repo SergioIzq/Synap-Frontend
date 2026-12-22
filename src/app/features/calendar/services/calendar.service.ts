@@ -9,6 +9,7 @@ import {
   ApiCalendarEventsResponse,
   ApiCalendarListResponse,
   ApiCalendarSummary,
+  ApiTimeBlock,
   CalendarDto,
   CalendarEventDto,
   CalendarEventsResponse,
@@ -16,6 +17,8 @@ import {
   ALL_AREAS,
   CalendarAreaFilter,
   PatchCalendarRequest,
+  ReserveBlockRequest,
+  TimeBlock,
 } from './calendar.models';
 
 @Injectable({ providedIn: 'root' })
@@ -46,6 +49,30 @@ export class CalendarService {
 
   requestSync(): Observable<void> {
     return this.http.post<void>(`${this.base}/sync`, null);
+  }
+
+  // ---- Bloques de tiempo (specs/bloques-de-tiempo) ----
+
+  listBlocks(taskId: string): Observable<TimeBlock[]> {
+    return this.http.get<ApiResult<ApiTimeBlock[]>>(this.taskBlocks(taskId)).pipe(map((res) => (res.value ?? []).map(toBlock)));
+  }
+
+  reserveBlock(taskId: string, body: ReserveBlockRequest): Observable<TimeBlock> {
+    return this.http.post<ApiResult<ApiTimeBlock>>(this.taskBlocks(taskId), body).pipe(map((res) => toBlock(res.value)));
+  }
+
+  moveBlock(eventId: string, start: Date, end: Date): Observable<TimeBlock> {
+    return this.http
+      .put<ApiResult<ApiTimeBlock>>(`${this.base}/blocks/${eventId}`, { startUtc: start.toISOString(), endUtc: end.toISOString() })
+      .pipe(map((res) => toBlock(res.value)));
+  }
+
+  removeBlock(eventId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/blocks/${eventId}`);
+  }
+
+  private taskBlocks(taskId: string): string {
+    return `${environment.apiUrl}/tasks/${taskId}/blocks`;
   }
 }
 
@@ -83,5 +110,21 @@ function toEvent(e: ApiCalendarEvent, index: number): CalendarEventDto {
     color: e.color,
     areaId: e.areaId ?? null,
     areaName: e.areaName ?? null,
+    block: e.block ?? null,
+  };
+}
+
+function toBlock(b: ApiTimeBlock): TimeBlock {
+  const start = parseApiDate(b.startUtc).toISOString();
+  return {
+    eventId: b.eventId,
+    calendarId: b.calendarId,
+    calendarName: b.calendarName,
+    color: b.color,
+    start,
+    end: b.endUtc ? parseApiDate(b.endUtc).toISOString() : start,
+    allDay: b.isAllDay,
+    recurring: b.isRecurring,
+    movable: b.movable,
   };
 }
