@@ -131,14 +131,22 @@ export class MobileUxService {
   /**
    * Por cada hoja abierta se añade una entrada al historial (misma URL: el router la ignora). «Atrás»
    * consume esa entrada y cierra la hoja de arriba; si se cierra por otro medio, se retira con history.go().
+   * Una hoja que se abre en plena navegación (el aviso de cambios sin guardar de una guarda) no lleva
+   * entrada: al cerrarse, retirarla desharía esa misma navegación.
    */
   private backClosesSheets(): () => void {
     let entries = 0; // entradas del historial que corresponden a hojas abiertas
     let ignore = 0; // popstate provocados por nuestro propio history.go()
     let scheduled = false;
+    /** Cada hoja vista, y si lleva entrada en el historial. */
+    const seen = new WeakMap<HTMLElement, boolean>();
 
     const open = () =>
-      Array.from(document.querySelectorAll<HTMLElement>(SHEET_SELECTOR)).filter((el) => el.getClientRects().length > 0);
+      Array.from(document.querySelectorAll<HTMLElement>(SHEET_SELECTOR)).filter((el) => {
+        if (el.getClientRects().length === 0) return false;
+        if (!seen.has(el)) seen.set(el, !this.router.getCurrentNavigation());
+        return seen.get(el);
+      });
     const layer = (el: HTMLElement) =>
       Number(getComputedStyle(el.closest<HTMLElement>('.p-dialog-mask') ?? el).zIndex) || 0;
 

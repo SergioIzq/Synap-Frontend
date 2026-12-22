@@ -112,6 +112,8 @@ export function actionChip(action: AssistantAction): ActionChip {
     }
     case 'calendarRead':
       return { label: action.text ?? 'Calendario consultado', icon: 'pi pi-calendar' };
+    case 'journalRead':
+      return { label: action.text ?? 'Diario consultado', icon: 'pi pi-pencil' };
   }
 }
 
