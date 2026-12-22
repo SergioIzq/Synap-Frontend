@@ -91,19 +91,22 @@ export const MAX_AREA_NAME = 100;
 export const MAX_AREA_KIND = 40;
 export const MAX_LEVEL_NAME = 40;
 
-/** La paleta cerrada, con el mismo nombre que guarda el servidor (AreaAppearance.Colors). */
-export const AREA_COLORS: Record<string, { label: string; hex: string }> = {
-  slate: { label: 'Gris', hex: '#64748b' },
-  red: { label: 'Rojo', hex: '#ef4444' },
-  orange: { label: 'Naranja', hex: '#f97316' },
-  amber: { label: 'Ámbar', hex: '#f59e0b' },
-  green: { label: 'Verde', hex: '#22c55e' },
-  teal: { label: 'Turquesa', hex: '#14b8a6' },
-  sky: { label: 'Celeste', hex: '#0ea5e9' },
-  blue: { label: 'Azul', hex: '#3b82f6' },
-  indigo: { label: 'Índigo', hex: '#6366f1' },
-  violet: { label: 'Violeta', hex: '#8b5cf6' },
-  pink: { label: 'Rosa', hex: '#ec4899' },
+/**
+ * La paleta cerrada, con el mismo nombre que guarda el servidor (AreaAppearance.Colors), y su
+ * tono en cada tema, legible también como texto (rediseno-visual design.md D2).
+ */
+export const AREA_COLORS: Record<string, { label: string; light: string; dark: string }> = {
+  slate: { label: 'Gris', light: '#50607a', dark: '#a3b1c6' },
+  red: { label: 'Rojo', light: '#c42626', dark: '#ff8a8a' },
+  orange: { label: 'Naranja', light: '#b34508', dark: '#ff9a57' },
+  amber: { label: 'Ámbar', light: '#955400', dark: '#f0ab3d' },
+  green: { label: 'Verde', light: '#157a3c', dark: '#4fc583' },
+  teal: { label: 'Turquesa', light: '#0b746b', dark: '#3fcabb' },
+  sky: { label: 'Celeste', light: '#036fa8', dark: '#54bff5' },
+  blue: { label: 'Azul', light: '#2160dc', dark: '#7db0ff' },
+  indigo: { label: 'Índigo', light: '#4f46e5', dark: '#9a94ff' },
+  violet: { label: 'Violeta', light: '#7a3fe0', dark: '#bb9cff' },
+  pink: { label: 'Rosa', light: '#c01f6e', dark: '#f785bd' },
 };
 
 /** Los iconos permitidos: nombres de PrimeIcons sin el prefijo `pi-` (AreaAppearance.Icons). */
@@ -115,9 +118,10 @@ export const AREA_ICONS = [
 
 export const DEFAULT_AREA_ICON = 'folder';
 
-/** El color CSS de un nombre de la paleta; null si no tiene (se pinta con el color neutro). */
-export function areaHex(color: string | null | undefined): string | null {
-  return color ? (AREA_COLORS[color]?.hex ?? null) : null;
+/** El color de un ámbito para texto, iconos y trazos, legible en los dos temas; null si no tiene. */
+export function areaTone(color: string | null | undefined): string | null {
+  const tones = color ? AREA_COLORS[color] : undefined;
+  return tones ? `light-dark(${tones.light}, ${tones.dark})` : null;
 }
 
 /** La clase de PrimeIcons de un icono guardado, con la carpeta por defecto. */

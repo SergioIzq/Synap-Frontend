@@ -65,7 +65,7 @@ describe('JournalPage', () => {
   });
 
   it('se abre en hoy, guarda y señala el día en el mes con su ánimo', async () => {
-    expect(el.querySelector('h3')!.textContent).toContain('22 de diciembre');
+    expect(el.querySelector('h2')!.textContent).toContain('22 de diciembre');
     expect(button('Guardar')!.disabled).toBe(true);
 
     write('Un buen día');

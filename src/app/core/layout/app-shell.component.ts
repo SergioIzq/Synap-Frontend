@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
+import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { MenuModule } from 'primeng/menu';
 import { AuthStore } from '../stores/auth.store';
 import { routeAnimations } from '../animations/route.animations';
 import { SynapLogoComponent } from '../../shared/components/synap-logo.component';
@@ -14,12 +16,9 @@ import { haptic } from '../utils/haptic';
 import { CommandPaletteComponent } from '../../shared/components/command-palette.component';
 import { CommandPaletteService } from '../services/command-palette.service';
 import { InboxCountStore } from '../stores/inbox-count.store';
-
-interface NavItem {
-  path: string;
-  label: string;
-  icon: string;
-}
+import { PullToRefreshService } from '../services/pull-to-refresh.service';
+import { CreateTaskDialogComponent } from './create-task-dialog.component';
+import { INBOX_PATH, MORE_GROUPS, NAV_GROUPS, SETTINGS_NAV, TAB_NAV } from './nav';
 
 /**
  * Both navigations are always rendered and CSS picks one at the 768px breakpoint
@@ -36,6 +35,8 @@ interface NavItem {
     RouterLink,
     RouterLinkActive,
     ButtonModule,
+    CreateTaskDialogComponent,
+    MenuModule,
     PullToRefreshComponent,
     OfflineBannerComponent,
     CommandPaletteComponent,
@@ -52,44 +53,54 @@ interface NavItem {
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
+      gap: 0.6rem;
+      color: var(--p-primary-color);
 
-      span {
-        font-size: 1.25rem;
-        font-weight: 700;
-        letter-spacing: -0.025em;
-        color: var(--synap-sidebar-brand);
-        line-height: 1;
-      }
+      span { font-size: var(--synap-text-lg); font-weight: 800; letter-spacing: -0.03em; color: var(--p-text-color); line-height: 1; }
     }
 
-    /* ─── Desktop sidebar ─── */
+    /* ─── Panel lateral ─── */
     .sidebar {
-      width: 220px;
-      min-width: 220px;
-      background: var(--synap-sidebar-bg);
-      box-shadow: var(--synap-sidebar-shadow);
+      width: 232px;
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      padding: 1.5rem 1rem;
-      gap: 0.5rem;
+      gap: 2px;
+      padding: 1.4rem 0.9rem;
+      overflow-y: auto;
+      scrollbar-width: thin;
 
-      .brand { margin: 0 0.25rem 1.5rem; }
+      > * { flex-shrink: 0; }
+      .brand { margin: 0 0.6rem 1rem; }
     }
+
+    .create { margin-bottom: 0.4rem; }
+    .create ::ng-deep .p-button { width: 100%; justify-content: flex-start; padding: 0.6rem 0.9rem; font-weight: 700; }
+
+    .nav-group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+    .group-label { margin: 0.8rem 0.65rem 0.15rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .nav-link {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
-      padding: 0.6rem 0.75rem;
-      border-radius: var(--p-border-radius, 6px);
-      color: var(--synap-nav-text);
+      gap: 0.7rem;
+      width: 100%;
+      padding: 0.42rem 0.65rem;
+      border: 0;
+      border-radius: var(--synap-radius-control);
+      background: none;
+      color: var(--p-text-color);
+      font: inherit;
+      font-size: var(--synap-text-sm);
+      text-align: left;
       text-decoration: none;
-      font-size: 0.95rem;
-      transition: background 0.15s, color 0.15s;
+      cursor: pointer;
 
-      &:hover { background: var(--synap-nav-hover-bg); color: var(--synap-nav-text-active); }
-      &.active { background: var(--synap-nav-active-bg); color: var(--synap-nav-text-active); font-weight: 600; }
+      i { color: var(--p-text-muted-color); }
+      kbd { margin-left: auto; font-family: inherit; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
+      &:hover { background: color-mix(in srgb, var(--p-text-color) 6%, transparent); }
+      &.active { background: var(--p-content-background); font-weight: 700; i { color: var(--p-primary-color); } }
+      &:focus-visible { outline-offset: -2px; }
     }
 
     /* Pendientes de la bandeja junto a su enlace (specs/bandeja «Contador en la navegación»). */
@@ -97,22 +108,19 @@ interface NavItem {
       margin-left: auto;
       min-width: 1.35rem;
       padding: 0 0.4rem;
-      border-radius: 999px;
+      border-radius: var(--synap-radius-pill);
       background: var(--p-primary-color);
       color: var(--p-primary-contrast-color);
-      font-size: 0.72rem;
+      font-size: var(--synap-text-xs);
       font-weight: 700;
       line-height: 1.35rem;
       text-align: center;
     }
     .bottom-link { position: relative; }
-    .bottom-link .count { position: absolute; top: 0.2rem; left: calc(50% + 0.4rem); margin: 0; min-width: 1.1rem; line-height: 1.1rem; font-size: 0.62rem; }
+    .bottom-link .count { position: absolute; top: 0.15rem; left: calc(50% + 0.4rem); margin: 0; min-width: 1.2rem; padding: 0 0.3rem; line-height: 1.2rem; }
 
-    .sidebar-spacer { flex: 1; }
-
-    /* El árbol de ámbitos ocupa el hueco libre y se desplaza solo él (specs/web-experience). */
     /* Empuja Configuración y Cerrar sesión al fondo del panel. */
-    .sidebar-spacer { flex: 1; }
+    .sidebar-spacer { flex: 1 0 0.75rem; }
 
     /* ─── Mobile header + bottom nav ─── */
     .mobile-header, .bottom-nav { display: none; }
@@ -125,7 +133,9 @@ interface NavItem {
       position: relative;
     }
 
-    .route-wrapper { position: relative; }
+    /* Todas las páginas empiezan en el mismo sitio; Calendario, Ámbitos y Asistente usan todo el ancho. */
+    .route-wrapper { position: relative; max-width: 1320px; }
+    .route-wrapper.wide { max-width: none; }
 
     @media (max-width: 767px) {
       :host { flex-direction: column; }
@@ -138,9 +148,7 @@ interface NavItem {
         flex-shrink: 0;
         height: calc(var(--synap-mobile-header-h) + env(safe-area-inset-top));
         padding: env(safe-area-inset-top) 1rem 0;
-        background: var(--synap-mobile-header-bg);
         .brand { gap: 0.5rem; }
-        .brand span { font-size: 1rem; }
       }
 
       .content {
@@ -154,9 +162,9 @@ interface NavItem {
         z-index: 100;
         height: calc(var(--synap-bottom-nav-h) + env(safe-area-inset-bottom));
         padding-bottom: env(safe-area-inset-bottom);
-        background: var(--synap-mobile-bar-bg);
+        background: color-mix(in srgb, var(--p-content-background) 94%, transparent);
         backdrop-filter: blur(12px);
-        border-top: 1px solid var(--synap-mobile-bar-border);
+        border-top: 1px solid var(--p-content-border-color);
       }
 
       .bottom-link {
@@ -166,14 +174,14 @@ interface NavItem {
         align-items: center;
         justify-content: center;
         gap: 0.25rem;
-        color: var(--synap-mobile-nav-text);
+        color: var(--p-text-muted-color);
         text-decoration: none;
-        font-size: 0.7rem;
+        font-size: var(--synap-text-xs);
         font-weight: 500;
         -webkit-tap-highlight-color: transparent;
 
-        i { font-size: 1.2rem; }
-        &.active { color: var(--synap-mobile-nav-active); font-weight: 700; }
+        i { font-size: var(--synap-text-lg); }
+        &.active { color: var(--p-primary-color); font-weight: 700; }
         &:active { transform: scale(0.92); }
         &:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -4px; border-radius: 0.75rem; }
       }
@@ -184,7 +192,7 @@ interface NavItem {
         padding: 0;
         background: none;
         font: inherit;
-        font-size: 0.7rem;
+        font-size: var(--synap-text-xs);
         cursor: pointer;
       }
 
@@ -201,35 +209,15 @@ interface NavItem {
         width: 2.9rem;
         height: 2.9rem;
         border-radius: 50%;
-        color: #fff;
+        color: var(--p-primary-contrast-color);
         background: var(--p-primary-color);
         box-shadow: 0 4px 14px color-mix(in srgb, var(--p-primary-color) 40%, transparent);
-        i { font-size: 1.2rem; }
+        i { font-size: var(--synap-text-lg); }
       }
     }
 
     /* El contenido no rebota ni arrastra la página entera al llegar al borde. */
     .content { overscroll-behavior-y: contain; }
-
-    .synap-sheet-button.active { font-weight: 700; }
-
-    /* Botón de búsqueda de la barra lateral (busqueda-global D3). */
-    .search-btn {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      width: 100%;
-      margin: 0 0 0.75rem;
-      padding: 0.45rem 0.7rem;
-      border: 1px solid var(--p-content-border-color);
-      border-radius: 8px;
-      background: transparent;
-      color: var(--p-text-muted-color);
-      font: inherit;
-      font-size: 0.85rem;
-      cursor: pointer;
-      kbd { margin-left: auto; font-family: inherit; font-size: 0.72rem; opacity: 0.8; }
-    }
   `],
   template: `
 
@@ -239,38 +227,44 @@ interface NavItem {
         <span>Synap</span>
       </div>
 
-      <button type="button" class="search-btn" aria-label="Buscar" (click)="openSearch()">
+      <p-button class="create" label="Crear" icon="pi pi-plus" (onClick)="createMenu.toggle($event)" />
+      <p-menu #createMenu [model]="createItems" [popup]="true" appendTo="body" />
+
+      <button type="button" class="nav-link" (click)="openSearch()">
         <i class="pi pi-search" aria-hidden="true"></i>
         Buscar
         <kbd>{{ searchShortcut }}</kbd>
       </button>
 
-      @for (item of sideNav; track item.path) {
-        <a class="nav-link" [routerLink]="item.path" routerLinkActive="active">
-          <i [class]="item.icon"></i>
-          {{ item.label }}
-          @if (item.path === inboxNav.path && inboxCount.count() > 0) {
-            <span class="count" [attr.aria-label]="inboxCount.count() + ' pendientes'">{{ inboxCount.count() }}</span>
-          }
-        </a>
-      }
+      <nav aria-label="Secciones">
+        @for (group of groups; track group.label) {
+          <p class="group-label" [id]="'nav-' + $index">{{ group.label }}</p>
+          <ul class="nav-group" [attr.aria-labelledby]="'nav-' + $index">
+            @for (item of group.items; track item.path) {
+              <li>
+                <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+                  <i [class]="item.icon" aria-hidden="true"></i>
+                  {{ item.label }}
+                  @if (item.path === inboxPath && inboxCount.count() > 0) {
+                    <span class="count" [attr.aria-label]="inboxCount.count() + ' pendientes'">{{ inboxCount.count() }}</span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </nav>
 
       <div class="sidebar-spacer"></div>
 
-      <a class="nav-link" [routerLink]="settingsNav.path" routerLinkActive="active">
-        <i [class]="settingsNav.icon"></i>
-        {{ settingsNav.label }}
+      <a class="nav-link" [routerLink]="settings.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <i [class]="settings.icon" aria-hidden="true"></i>
+        {{ settings.label }}
       </a>
-
-      <p-button
-        label="Cerrar sesión"
-        icon="pi pi-sign-out"
-        severity="secondary"
-        [text]="true"
-        size="small"
-        (onClick)="logout()"
-        styleClass="logout-btn"
-      />
+      <button type="button" class="nav-link" (click)="logout()">
+        <i class="pi pi-sign-out" aria-hidden="true"></i>
+        Cerrar sesión
+      </button>
     </aside>
 
     <header class="mobile-header">
@@ -284,14 +278,14 @@ interface NavItem {
     <app-pull-to-refresh />
 
     <main class="content">
-      <div class="route-wrapper" [@routeAnimation]="routeKey()">
+      <div class="route-wrapper" [class.wide]="wide()" [@routeAnimation]="routeKey()">
         <router-outlet />
       </div>
     </main>
 
     <!-- Móvil: cuatro pestañas, «+» para capturar y «Más» con el resto (specs/web-experience). -->
     <nav class="bottom-nav" aria-label="Navegación principal">
-      @for (item of tabNav.slice(0, 2); track item.path) {
+      @for (item of tabs.slice(0, 2); track item.path) {
         <a class="bottom-link" [routerLink]="item.path" routerLinkActive="active">
           <i [class]="item.icon"></i>
           {{ item.label }}
@@ -300,7 +294,7 @@ interface NavItem {
       <button type="button" class="bottom-link" aria-label="Nueva nota" (click)="compose()">
         <span class="compose-btn"><i class="pi pi-plus"></i></span>
       </button>
-      @for (item of tabNav.slice(2); track item.path) {
+      @for (item of tabs.slice(2); track item.path) {
         <a class="bottom-link" [routerLink]="item.path" routerLinkActive="active">
           <i [class]="item.icon"></i>
           {{ item.label }}
@@ -318,22 +312,29 @@ interface NavItem {
 
     @if (moreOpen()) {
       <div class="synap-sheet-mask" (click)="moreOpen.set(false)"></div>
-      <div class="synap-sheet" role="dialog" aria-modal="true" aria-label="Más secciones">
+      <div class="synap-sheet more-sheet" role="dialog" aria-modal="true" aria-label="Más secciones">
         <div class="synap-sheet-group">
           <div class="synap-sheet-header"><div class="synap-sheet-title">Más</div></div>
           <button type="button" class="synap-sheet-button" (click)="moreOpen.set(false); openSearch()">
             <i class="pi pi-search"></i>
             Buscar
           </button>
-          @for (item of moreNav; track item.path) {
-            <a class="synap-sheet-button" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
-              <i [class]="item.icon"></i>
-              {{ item.label }}
-              @if (item.path === inboxNav.path && inboxCount.count() > 0) {
-                <span class="count">{{ inboxCount.count() }}</span>
-              }
-            </a>
+          @for (group of moreGroups; track group.label) {
+            <div class="sheet-label">{{ group.label }}</div>
+            @for (item of group.items; track item.path) {
+              <a class="synap-sheet-button" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
+                <i [class]="item.icon" aria-hidden="true"></i>
+                {{ item.label }}
+                @if (item.path === inboxPath && inboxCount.count() > 0) {
+                  <span class="count" style="margin-left: 0">{{ inboxCount.count() }}</span>
+                }
+              </a>
+            }
           }
+          <a class="synap-sheet-button" [routerLink]="settings.path" routerLinkActive="active" (click)="moreOpen.set(false)">
+            <i [class]="settings.icon" aria-hidden="true"></i>
+            {{ settings.label }}
+          </a>
           <button type="button" class="synap-sheet-button synap-sheet-danger" (click)="moreOpen.set(false); logout()">
             <i class="pi pi-sign-out"></i>
             Cerrar sesión
@@ -344,6 +345,7 @@ interface NavItem {
     }
 
     <app-command-palette />
+    <app-create-task-dialog (created)="taskCreated()" />
   `,
 })
 export class AppShellComponent {
@@ -355,35 +357,18 @@ export class AppShellComponent {
   /** El atajo como se escribe en este sistema. */
   protected readonly searchShortcut = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘K' : 'Ctrl K';
 
-  /** «Hoy» va primero: es la página de inicio (vista-hoy design.md D8). */
-  protected readonly mainNav: NavItem[] = [
-    { path: '/app/hoy', label: 'Hoy', icon: 'pi pi-sun' },
-    { path: '/app/notes', label: 'Notas', icon: 'pi pi-book' },
-    { path: '/app/assistant', label: 'Asistente', icon: 'pi pi-comments' },
-    { path: '/app/reminders', label: 'Recordatorios', icon: 'pi pi-bell' },
-    { path: '/app/calendar', label: 'Calendario', icon: 'pi pi-calendar' },
+  protected readonly groups = NAV_GROUPS;
+  protected readonly moreGroups = MORE_GROUPS;
+  protected readonly tabs = TAB_NAV;
+  protected readonly settings = SETTINGS_NAV;
+  protected readonly inboxPath = INBOX_PATH;
+
+  private readonly pageReload = inject(PullToRefreshService);
+  private readonly taskDialog = viewChild.required(CreateTaskDialogComponent);
+  protected readonly createItems: MenuItem[] = [
+    { label: 'Nota', icon: 'pi pi-book', command: () => this.compose() },
+    { label: 'Tarea', icon: 'pi pi-check-square', command: () => this.taskDialog().open() },
   ];
-  protected readonly settingsNav: NavItem = { path: '/app/settings', label: 'Configuración', icon: 'pi pi-cog' };
-  /** El árbol vive dentro de la sección «Ámbitos», no en el panel (ambitos-y-tareas design.md D7). */
-  protected readonly areasNav: NavItem = { path: '/app/ambitos', label: 'Ámbitos', icon: 'pi pi-sitemap' };
-  /** La bandeja de entrada y la revisión semanal (bandeja-y-revision-semanal D6). */
-  protected readonly inboxNav: NavItem = { path: '/app/bandeja', label: 'Bandeja', icon: 'pi pi-inbox' };
-  protected readonly reviewNav: NavItem = { path: '/app/revision', label: 'Revisión semanal', icon: 'pi pi-check-circle' };
-  /** Los hábitos (habitos design.md D5). */
-  protected readonly habitsNav: NavItem = { path: '/app/habitos', label: 'Hábitos', icon: 'pi pi-chart-line' };
-  /** El diario (diario design.md D5). */
-  protected readonly journalNav: NavItem = { path: '/app/diario', label: 'Diario', icon: 'pi pi-pencil' };
-  /** Hoy · Bandeja · Notas · Ámbitos · Hábitos · Diario · Asistente · Recordatorios · Calendario · Revisión semanal. */
-  protected readonly sideNav: NavItem[] = [
-    this.mainNav[0], this.inboxNav, this.mainNav[1], this.areasNav, this.habitsNav, this.journalNav, ...this.mainNav.slice(2), this.reviewNav,
-  ];
-  /**
-   * Pestañas de la barra inferior: Hoy · Notas · Ámbitos · Asistente, con el «+» tras las dos
-   * primeras; el resto va a la hoja «Más» (movil-app-instalada D6, vista-hoy D8).
-   */
-  protected readonly tabNav: NavItem[] = [this.mainNav[0], this.mainNav[1], this.areasNav, this.mainNav[2]];
-  /** En móvil la bandeja y la revisión van a «Más», que lleva el contador de la bandeja. */
-  protected readonly moreNav: NavItem[] = [this.inboxNav, this.habitsNav, this.journalNav, this.reviewNav, this.mainNav[3], this.mainNav[4], this.settingsNav];
   protected readonly inboxCount = inject(InboxCountStore);
   protected readonly moreOpen = signal(false);
 
@@ -408,7 +393,10 @@ export class AppShellComponent {
     ),
     { initialValue: pathOf(this.router.url) },
   );
-  protected readonly moreActive = computed(() => this.moreNav.some((item) => this.currentPath().startsWith(item.path)));
+  protected readonly moreActive = computed(() =>
+    [...MORE_GROUPS.flatMap((group) => group.items), SETTINGS_NAV].some((item) => this.currentPath().startsWith(item.path)),
+  );
+  protected readonly wide = computed(() => /^\/app\/(calendar|ambitos|assistant)/.test(this.currentPath()));
 
   constructor() {
     inject(MobileUxService).start(inject(DestroyRef));
@@ -421,7 +409,7 @@ export class AppShellComponent {
     if (document.visibilityState === 'visible') void this.inboxCount.refresh();
   }
 
-  /** «+» de la barra: el mismo formulario que el atajo «n». */
+  /** «+» de la barra y «Crear › Nota»: el mismo formulario que el atajo «n». */
   protected compose(): void {
     haptic('light');
     void this.router.navigate(['/app/notes'], { queryParams: { compose: 1 } });
@@ -447,6 +435,11 @@ export class AppShellComponent {
 
     event.preventDefault();
     void this.router.navigate(['/app/notes'], { queryParams: { compose: 1 } });
+  }
+
+  /** Una tarea recién creada no tiene fecha: solo se ve en la página de su elemento. */
+  protected taskCreated(): void {
+    if (this.currentPath().startsWith('/app/ambitos')) void this.pageReload.reload();
   }
 
   protected openSearch(): void {

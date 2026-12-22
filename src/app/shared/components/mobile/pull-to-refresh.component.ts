@@ -50,7 +50,7 @@ const MIN_MS = 600;
       opacity: 0;
       pointer-events: none;
 
-      i { font-size: 1.1rem; transition: transform 0.2s ease-out; }
+      i { font-size: var(--synap-text-lg); transition: transform 0.2s ease-out; }
 
       &.ptr--releasing { transition: transform 250ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 250ms ease-out; }
       &.ptr--ready, &.ptr--loading { color: #fff; background: var(--p-primary-color); }

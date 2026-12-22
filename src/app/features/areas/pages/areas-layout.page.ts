@@ -16,22 +16,22 @@ import { AreaTreeComponent } from '../components/area-tree.component';
     :host {
       display: grid;
       grid-template-columns: 17rem minmax(0, 1fr);
-      gap: 1.5rem;
+      column-gap: 1.5rem;
       align-items: start;
     }
 
+    /* La fila 1 es para la cabecera de «Ámbitos», a todo el ancho; el árbol y el detalle van en la 2. */
     .tree-col {
+      grid-area: 2 / 1;
       position: sticky;
       top: 0;
       max-height: calc(100dvh - 4rem);
       overflow-y: auto;
       padding: 0.5rem 0.25rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
-
-    .detail { min-width: 0; }
 
     @media (max-width: 767px) {
       :host { display: block; }
@@ -42,9 +42,7 @@ import { AreaTreeComponent } from '../components/area-tree.component';
     <aside class="tree-col" aria-label="Árbol de ámbitos">
       <app-area-tree />
     </aside>
-    <div class="detail">
-      <router-outlet />
-    </div>
+    <router-outlet />
   `,
 })
 export class AreasLayoutPage {}

@@ -200,6 +200,18 @@ describe('NotesListPage', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
   });
 
+  it('counts the status and tag filters on the filters button, not the text or the type', async () => {
+    const button = (h: RouterTestingHarness) =>
+      [...h.routeNativeElement!.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Filtros'))!;
+
+    const harness = await open('/notes?q=docker&type=text');
+    expect(button(harness).getAttribute('aria-label')).toBe('Filtros');
+
+    await harness.navigateByUrl('/notes?tag=x&status=pending,paused');
+    await settle(harness);
+    expect(button(harness).getAttribute('aria-label')).toBe('Filtros, 2 activos');
+  });
+
   it('offers no tag question without a tag filter', async () => {
     const harness = await open('/notes');
     expect(harness.routeNativeElement!.textContent).not.toContain('Preguntar sobre #');

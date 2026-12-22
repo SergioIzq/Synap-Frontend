@@ -6,7 +6,7 @@ import { TreeNode } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TreeModule } from 'primeng/tree';
 import type { TreeNodeDropEvent } from 'primeng/types/tree';
-import { AreaTreeNode, areaHex, areaIconClass } from '../../../core/models';
+import { AreaTreeNode, areaTone, areaIconClass } from '../../../core/models';
 import { AreasStore } from '../store/areas.store';
 import { AreaDialogComponent } from './area-dialog.component';
 
@@ -31,17 +31,15 @@ import { AreaDialogComponent } from './area-dialog.component';
       padding: 0 0.25rem 0 0.75rem;
 
       a {
-        font-size: 0.72rem;
+        font-size: var(--synap-text-xs);
         font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--synap-nav-text);
+        color: var(--p-text-muted-color);
         text-decoration: none;
-        &:hover { color: var(--synap-nav-text-active); }
+        &:hover { color: var(--p-text-color); }
       }
     }
 
-    .empty { margin: 0.25rem 0.75rem; font-size: 0.8rem; color: var(--synap-nav-text); }
+    .empty { margin: 0.25rem 0.75rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     :host ::ng-deep .p-tree {
       padding: 0;
@@ -51,7 +49,7 @@ import { AreaDialogComponent } from './area-dialog.component';
 
     :host ::ng-deep .p-tree-node-content {
       padding: 0.1rem 0.2rem;
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
     }
 
     :host ::ng-deep .p-tree-node-toggle-button { width: 1.4rem; height: 1.4rem; flex-shrink: 0; }
@@ -63,22 +61,23 @@ import { AreaDialogComponent } from './area-dialog.component';
       flex: 1;
       min-width: 0;
       padding: 0.2rem 0.1rem;
-      color: var(--synap-nav-text);
+      color: var(--p-text-color);
       text-decoration: none;
-      font-size: 0.88rem;
+      font-size: var(--synap-text-sm);
 
-      &.active { color: var(--synap-nav-text-active); font-weight: 600; }
-      &:hover { color: var(--synap-nav-text-active); }
+      &.active { color: var(--p-primary-color); font-weight: 700; }
+      &:hover .name { text-decoration: underline; }
 
-      i { font-size: 0.85rem; flex-shrink: 0; }
+      i { font-size: var(--synap-text-sm); flex-shrink: 0; }
       .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .pending {
         flex-shrink: 0;
         min-width: 1.2rem;
         padding: 0 0.35rem;
         border-radius: 999px;
-        background: var(--synap-nav-hover-bg);
-        font-size: 0.7rem;
+        background: var(--synap-page-bg);
+        color: var(--p-text-muted-color);
+        font-size: var(--synap-text-xs);
         font-weight: 600;
         text-align: center;
       }
@@ -214,7 +213,7 @@ export class AreaTreeComponent {
   }
 
   protected color(area: AreaTreeNode): string | null {
-    return areaHex(area.effectiveColor);
+    return areaTone(area.effectiveColor);
   }
 }
 

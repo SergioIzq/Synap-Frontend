@@ -22,9 +22,9 @@ import { GoalDialogComponent } from './goal-dialog.component';
     :host { display: block; }
 
     .head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
-    h3 { margin: 0; font-size: 1rem; }
-    .empty { margin: 0; font-size: 0.85rem; color: var(--p-text-muted-color); }
-    .error { margin: 0; font-size: 0.85rem; color: var(--p-red-500, #ef4444); }
+    h2 { margin: 0; font-size: var(--synap-text-lg); }
+    .empty { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
+    .error { margin: 0; font-size: var(--synap-text-sm); color: var(--synap-overdue); }
 
     ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0.6rem; }
 
@@ -35,18 +35,18 @@ import { GoalDialogComponent } from './goal-dialog.component';
       min-width: 0;
       padding: 0.75rem 0.85rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
     }
     .top { display: flex; align-items: flex-start; gap: 0.25rem; }
-    .title { flex: 1; min-width: 0; margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
-    .description { margin: 0; font-size: 0.82rem; color: var(--p-text-muted-color); overflow-wrap: anywhere; white-space: pre-line; }
+    .title { flex: 1; min-width: 0; margin: 0.25rem 0 0; font-size: var(--synap-text-sm); font-weight: 600; overflow-wrap: anywhere; }
+    .description { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); overflow-wrap: anywhere; white-space: pre-line; }
     .actions { display: flex; flex-shrink: 0; }
-    .info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .percent { font-weight: 700; color: var(--p-text-color); }
     .value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
     .value input { width: 7rem; }
-    .overdue { color: var(--p-red-500, #ef4444); font-weight: 600; }
+    .overdue { color: var(--synap-overdue); font-weight: 600; }
     :host ::ng-deep .p-progressbar { height: 0.4rem; }
 
     .toggle {
@@ -58,14 +58,14 @@ import { GoalDialogComponent } from './goal-dialog.component';
       border: 0;
       background: none;
       font: inherit;
-      font-size: 0.82rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
       cursor: pointer;
     }
   `],
   template: `
     <div class="head">
-      <h3>Objetivos</h3>
+      <h2>Objetivos</h2>
       @if (canAdd()) {
         <p-button label="Nuevo objetivo" icon="pi pi-plus" size="small" severity="secondary" [text]="true" (onClick)="create()" />
       }
@@ -87,7 +87,7 @@ import { GoalDialogComponent } from './goal-dialog.component';
 
     @if (store.achieved().length > 0) {
       <button type="button" class="toggle" [attr.aria-expanded]="showAchieved()" (click)="showAchieved.set(!showAchieved())">
-        <i [class]="showAchieved() ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" style="font-size: 0.7rem"></i>
+        <i [class]="showAchieved() ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" style="font-size: var(--synap-text-xs)"></i>
         Conseguidos ({{ store.achieved().length }})
       </button>
       @if (showAchieved()) {
@@ -101,7 +101,7 @@ import { GoalDialogComponent } from './goal-dialog.component';
 
     <ng-template #card let-goal>
       <div class="top">
-        <h4 class="title">{{ goal.title }}</h4>
+        <h3 class="title">{{ goal.title }}</h3>
         <span class="actions">
           <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Editar ' + goal.title" (onClick)="edit(goal)" />
           <p-button icon="pi pi-trash" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Eliminar ' + goal.title" (onClick)="confirmDelete(goal)" />
@@ -138,12 +138,12 @@ import { GoalDialogComponent } from './goal-dialog.component';
 
       <div class="info">
         @if (goal.achievedAt) {
-          <span><i class="pi pi-check-circle" style="font-size: 0.75rem"></i> Conseguido el {{ achievedOn(goal) }}</span>
+          <span><i class="pi pi-check-circle" style="font-size: var(--synap-text-xs)"></i> Conseguido el {{ achievedOn(goal) }}</span>
           <p-button label="Reabrir" size="small" severity="secondary" [text]="true" [loading]="store.busy() === goal.id" (onClick)="store.setAchieved(goal.id, false)" />
         } @else {
           @if (goal.targetDate) {
             <span class="date" [class.overdue]="overdue(goal)">
-              <i class="pi pi-calendar" style="font-size: 0.7rem"></i> {{ due(goal) }}{{ overdue(goal) ? ' · vencido' : '' }}
+              <i class="pi pi-calendar" style="font-size: var(--synap-text-xs)"></i> {{ due(goal) }}{{ overdue(goal) ? ' · vencido' : '' }}
             </span>
           } @else {
             <span>Sin fecha</span>

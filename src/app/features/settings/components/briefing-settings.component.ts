@@ -22,15 +22,15 @@ const DEFAULT_HOUR = 8;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule, ButtonModule, MessageModule, SelectModule, SkeletonModule, ToggleSwitchModule],
   styles: [`
-    .intro { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--p-text-muted-color); }
+    .intro { margin: 0 0 0.75rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
     .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 
     .row + .row { margin-top: 0.9rem; }
 
-    label { font-size: 0.875rem; }
+    label { font-size: var(--synap-text-sm); }
 
-    .contents { margin: 0.9rem 0 0; padding-left: 1.1rem; font-size: 0.8125rem; line-height: 1.7; color: var(--p-text-muted-color); }
+    .contents { margin: 0.9rem 0 0; padding-left: 1.1rem; font-size: var(--synap-text-xs); line-height: 1.7; color: var(--p-text-muted-color); }
 
     .buttons { display: flex; gap: 0.5rem; margin-top: 1rem; }
 

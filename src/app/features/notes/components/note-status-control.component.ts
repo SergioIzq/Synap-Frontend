@@ -28,7 +28,7 @@ const STATUS_META: Record<NoteStatus, { icon: string; severity: 'info' | 'warn' 
   imports: [ButtonModule, MenuModule, TagModule],
   styles: [`
     :host { display: inline-flex; align-items: center; gap: 0.3rem; }
-    .badge ::ng-deep .p-tag { font-size: 0.7rem; padding: 0.05rem 0.35rem; }
+    .badge ::ng-deep .p-tag { font-size: var(--synap-text-xs); padding: 0.05rem 0.35rem; }
     .trigger ::ng-deep .p-button { width: 1.6rem; height: 1.6rem; }
   `],
   template: `
@@ -45,7 +45,7 @@ const STATUS_META: Record<NoteStatus, { icon: string; severity: 'info' | 'warn' 
         size="small"
         [rounded]="true"
         [loading]="saving()"
-        [attr.aria-label]="'Cambiar el estado de ' + heading"
+        [ariaLabel]="'Cambiar el estado de ' + heading"
         (onClick)="statusMenu.toggle($event)"
       />
       <p-menu #statusMenu [model]="items()" [popup]="true" appendTo="body" />

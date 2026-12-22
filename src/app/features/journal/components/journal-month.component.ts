@@ -10,14 +10,14 @@ import { JournalItem, WEEK_DAYS, addMonths, dayLabel, journalMood, monthDays, mo
   imports: [ButtonModule],
   styles: [`
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem; }
-    h3 { margin: 0; font-size: 1rem; }
-    h3::first-letter { text-transform: uppercase; }
+    h2 { margin: 0; font-size: var(--synap-text-md); }
+    h2::first-letter { text-transform: uppercase; }
     .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
-    .week { text-align: center; font-size: 0.75rem; color: var(--p-text-muted-color); }
+    .week { text-align: center; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     button.day {
       display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0;
-      border: 1px solid transparent; border-radius: var(--p-border-radius, 6px);
-      background: none; color: inherit; font: inherit; font-size: 0.8rem; line-height: 1.2; cursor: pointer;
+      border: 1px solid transparent; border-radius: var(--synap-radius-control);
+      background: none; color: inherit; font: inherit; font-size: var(--synap-text-xs); line-height: 1.2; cursor: pointer;
     }
     button.day:hover:enabled { background: var(--p-content-hover-background); }
     button.day:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 1px; }
@@ -25,13 +25,13 @@ import { JournalItem, WEEK_DAYS, addMonths, dayLabel, journalMood, monthDays, mo
     button.written { background: var(--p-highlight-background); font-weight: 600; }
     button.today { border-color: var(--p-content-border-color); }
     button.selected { border-color: var(--p-primary-color); }
-    .mark { height: 1.1rem; font-size: 0.85rem; }
+    .mark { height: 1.1rem; font-size: var(--synap-text-sm); }
   `],
   template: `
     <div class="head">
       <p-button icon="pi pi-chevron-left" size="small" severity="secondary" [text]="true" [rounded]="true"
         ariaLabel="Mes anterior" (onClick)="monthChange.emit(previous())" />
-      <h3 aria-live="polite">{{ title() }}</h3>
+      <h2 aria-live="polite">{{ title() }}</h2>
       <p-button icon="pi pi-chevron-right" size="small" severity="secondary" [text]="true" [rounded]="true"
         ariaLabel="Mes siguiente" [disabled]="next() > thisMonth()" (onClick)="monthChange.emit(next())" />
     </div>

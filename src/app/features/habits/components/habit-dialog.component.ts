@@ -18,7 +18,7 @@ export const MAX_HABIT_NAME = 100;
   imports: [ButtonModule, DialogModule, InputTextModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label, .label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input[pInputText] { width: 100%; }
     .days, .swatches, .icons { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .day {
@@ -37,7 +37,7 @@ export const MAX_HABIT_NAME = 100;
     .swatch.none span { border: 1px dashed var(--p-text-muted-color); }
     .swatch.active, .icon-btn.active { border-color: var(--p-primary-color); }
     .icon-btn { border-radius: 8px; }
-    .error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `
@@ -74,7 +74,7 @@ export const MAX_HABIT_NAME = 100;
             <button type="button" class="swatch none" [class.active]="!color()" (click)="color.set(null)" role="radio" [attr.aria-checked]="!color()" aria-label="Sin color" title="Sin color"><span></span></button>
             @for (c of colors; track c.key) {
               <button type="button" class="swatch" [class.active]="color() === c.key" (click)="color.set(c.key)" role="radio" [attr.aria-checked]="color() === c.key" [attr.aria-label]="c.label" [title]="c.label">
-                <span [style.background]="c.hex"></span>
+                <span [style.background]="'light-dark(' + c.light + ', ' + c.dark + ')'"></span>
               </button>
             }
           </div>

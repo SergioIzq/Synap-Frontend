@@ -40,7 +40,7 @@ import { AuthStore } from '../../../core/stores/auth.store';
       gap: 0.4rem;
       margin-bottom: 1.25rem;
 
-      label { font-size: 0.9rem; font-weight: 500; }
+      label { font-size: var(--synap-text-sm); font-weight: 500; }
 
       :host ::ng-deep input { width: 100%; }
     }
@@ -48,7 +48,7 @@ import { AuthStore } from '../../../core/stores/auth.store';
     .footer-link {
       margin-top: 1rem;
       text-align: center;
-      font-size: 0.9rem;
+      font-size: var(--synap-text-sm);
       color: var(--p-text-muted-color);
     }
   `],

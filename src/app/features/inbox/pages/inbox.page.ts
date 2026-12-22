@@ -5,6 +5,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { InboxListComponent } from '../components/inbox-list.component';
 import { InboxStore } from '../store/inbox.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 /**
  * La página «Bandeja» (specs/bandeja «[FRONT] Página Bandeja»): lo capturado desde Telegram o el
@@ -14,22 +15,19 @@ import { InboxStore } from '../store/inbox.store';
   selector: 'app-inbox-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InboxListComponent, MessageModule, RouterLink, SkeletonModule],
+  imports: [PageHeaderComponent, InboxListComponent, MessageModule, RouterLink, SkeletonModule],
   styles: [`
-    .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; max-width: 52rem; }
-    h2 { margin: 0; font-size: 1.35rem; }
-    .intro { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); }
-    .more { margin: 0; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .page { display: flex; flex-direction: column; gap: 1rem; }
+    .more { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
   `],
   template: `
     <div class="page">
-      <div>
-        <h2>Bandeja</h2>
-        <p class="intro">
+      <app-page-header heading="Bandeja">
+        <ng-container intro>
           Lo que capturaste desde Telegram o el Atajo. Decide qué hacer con cada cosa; la
           <a routerLink="/app/revision">revisión semanal</a> empieza por aquí.
-        </p>
-      </div>
+        </ng-container>
+      </app-page-header>
 
       @if (store.error(); as error) {
         <p-message severity="error" styleClass="w-full"><span>{{ error }}</span></p-message>

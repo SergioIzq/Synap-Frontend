@@ -38,15 +38,15 @@ interface Choosing {
       gap: 0.5rem;
       padding: 0.6rem 0.75rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
     }
     .line { display: flex; align-items: center; gap: 0.6rem; }
     .line > i { color: var(--p-text-muted-color); }
     .body { flex: 1; min-width: 0; }
-    a.title { color: inherit; text-decoration: none; font-size: 0.95rem; overflow-wrap: anywhere; }
+    a.title { color: inherit; text-decoration: none; font-size: var(--synap-text-sm); overflow-wrap: anywhere; }
     a.title:hover { text-decoration: underline; }
-    .meta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.2rem; font-size: 0.78rem; color: var(--p-text-muted-color); }
+    .meta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.2rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .actions { display: flex; flex-shrink: 0; }
     .choose { display: flex; gap: 0.5rem; align-items: center; }
     .choose app-area-picker { flex: 1; }
@@ -55,9 +55,9 @@ interface Choosing {
       text-align: center;
       color: var(--p-text-muted-color);
       border: 1px dashed var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
     }
-    .empty i { font-size: 1.6rem; display: block; margin-bottom: 0.5rem; }
+    .empty i { font-size: var(--synap-text-xl); display: block; margin-bottom: 0.5rem; }
     .empty p { margin: 0; }
   `],
   template: `
@@ -82,7 +82,7 @@ interface Choosing {
                 </div>
               </div>
               <div class="actions">
-                <p-button icon="pi pi-check" size="small" severity="success" [text]="true" [rounded]="true"
+                <p-button icon="pi pi-check" size="small" [text]="true" [rounded]="true"
                   ariaLabel="Marcar como procesada" title="Marcar como procesada"
                   [disabled]="store.busy().has(entry.id)" (onClick)="store.processed(entry)" />
                 <p-button icon="pi pi-folder" size="small" severity="secondary" [text]="true" [rounded]="true"

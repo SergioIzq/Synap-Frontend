@@ -5,11 +5,12 @@ import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { FormsModule } from '@angular/forms';
-import { ArchivedArea, areaHex, areaIconClass, crumbsLabel } from '../../../core/models';
+import { ArchivedArea, areaTone, areaIconClass, crumbsLabel } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
 import { formatDateTime } from '../../../core/utils/dates';
 import { AreaTreeComponent } from '../components/area-tree.component';
 import { AreasStore } from '../store/areas.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 type Tab = 'active' | 'archived';
 
@@ -22,26 +23,21 @@ type Tab = 'active' | 'archived';
   selector: 'app-areas-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AreaTreeComponent, ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule],
+  imports: [PageHeaderComponent, AreaTreeComponent, ButtonModule, FormsModule, MessageModule, RouterLink, SelectButtonModule],
   styles: [`
-    :host { display: block; }
+    /* Sus partes se colocan en la rejilla de areas-layout: cabecera arriba y panel junto al árbol. */
+    :host { display: contents; }
+    .top { grid-area: 1 / 1 / 2 / 3; }
+    .panel { grid-area: 2 / 2; min-width: 0; }
 
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-      h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
-    }
+    app-page-header { margin-bottom: 1.5rem; }
 
     .templates {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
       padding: 0.35rem 0;
-      font-size: 0.85rem;
+      font-size: var(--synap-text-sm);
       color: var(--p-primary-color);
       text-decoration: none;
       &:hover { text-decoration: underline; }
@@ -50,7 +46,7 @@ type Tab = 'active' | 'archived';
     .panel {
       padding: 0.5rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
 
@@ -61,16 +57,16 @@ type Tab = 'active' | 'archived';
       align-items: center;
       gap: 0.6rem;
       padding: 0.6rem 0.5rem;
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
 
       i { flex-shrink: 0; }
       .body { flex: 1; min-width: 0; }
       a { color: var(--p-text-color); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
       a:hover { text-decoration: underline; }
-      small { display: block; margin-top: 0.1rem; font-size: 0.75rem; color: var(--p-text-muted-color); overflow-wrap: anywhere; }
+      small { display: block; margin-top: 0.1rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); overflow-wrap: anywhere; }
     }
 
-    .empty { margin: 0.75rem; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .empty { margin: 0.75rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
     .pick {
       display: flex;
@@ -80,8 +76,8 @@ type Tab = 'active' | 'archived';
       padding: 2.5rem 1.5rem;
       text-align: center;
       color: var(--p-text-muted-color);
-      i { font-size: 1.75rem; }
-      p { margin: 0; font-size: 0.9rem; max-width: 26rem; }
+      i { font-size: var(--synap-text-xl); }
+      p { margin: 0; font-size: var(--synap-text-sm); max-width: 26rem; }
     }
 
     .mobile-only { display: none; }
@@ -91,8 +87,8 @@ type Tab = 'active' | 'archived';
     }
   `],
   template: `
-    <div class="head">
-      <h2>Ámbitos</h2>
+    <div class="top">
+    <app-page-header heading="Ámbitos">
       <p-selectbutton
         [options]="tabs"
         optionLabel="label"
@@ -104,11 +100,12 @@ type Tab = 'active' | 'archived';
         aria-label="Vista"
       />
       <a class="templates" routerLink="/app/plantillas"><i class="pi pi-clone" aria-hidden="true"></i> Plantillas</a>
-    </div>
+    </app-page-header>
 
     @if (store.error(); as error) {
       <p-message severity="error" size="small">{{ error }}</p-message>
     }
+    </div>
 
     @if (tab() === 'active') {
       <div class="panel mobile-only">
@@ -129,7 +126,7 @@ type Tab = 'active' | 'archived';
                 <i [class]="icon(area)" [style.color]="color(area)"></i>
                 <div class="body">
                   <a [routerLink]="['/app/ambitos', area.id]">{{ area.name }}</a>
-                  <small>{{ path(area) }} · archivado {{ date(area.archivedAt) }}</small>
+                  <small>{{ path(area) }}, archivado {{ date(area.archivedAt) }}</small>
                 </div>
                 <p-button label="Restaurar" icon="pi pi-undo" size="small" severity="secondary" [outlined]="true" [loading]="restoring() === area.id" (onClick)="restore(area)" />
               </li>
@@ -192,7 +189,7 @@ export class AreasPage {
   }
 
   protected color(area: ArchivedArea): string | null {
-    return areaHex(area.color ?? [...area.path].reverse().find((crumb) => crumb.color)?.color);
+    return areaTone(area.color ?? [...area.path].reverse().find((crumb) => crumb.color)?.color);
   }
 
   /** La ruta hasta el padre; el propio nombre ya va en el enlace. */

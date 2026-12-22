@@ -36,16 +36,16 @@ import { AreaTasksStore } from '../store/area-tasks.store';
       margin-top: 0.5rem;
       padding: 0.6rem 0.7rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
     }
 
     .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
     .steps li { display: flex; align-items: center; gap: 0.4rem; input { flex: 1; min-width: 0; } }
-    .steps .pi-circle { font-size: 0.7rem; color: var(--p-text-muted-color); }
+    .steps .pi-circle { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .props { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
     .props input { width: auto; }
-    .hint { margin: 0; font-size: 0.72rem; color: var(--p-text-muted-color); }
+    .hint { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
   `],
   template: `
     <form (submit)="$event.preventDefault(); submit()" aria-label="Nueva tarea">

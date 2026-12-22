@@ -58,26 +58,24 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       flex-wrap: wrap;
       gap: 0.5rem 1rem;
       margin-bottom: 0.75rem;
-      h3 { margin: 0; font-size: 1rem; }
+      h2 { margin: 0; font-size: var(--synap-text-lg); }
     }
 
     .from-template { margin: -0.5rem 0 0.5rem; }
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
-    .switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
-    .group h4 {
+    .group h3 {
       display: flex;
       align-items: center;
       gap: 0.4rem;
       margin: 0.9rem 0 0.4rem;
-      font-size: 0.75rem;
+      font-size: var(--synap-text-xs);
       font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
       color: var(--p-text-muted-color);
     }
 
-    .group h4 button {
+    .group h3 button {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
@@ -86,8 +84,6 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       background: none;
       font: inherit;
       color: inherit;
-      letter-spacing: inherit;
-      text-transform: inherit;
       cursor: pointer;
     }
 
@@ -99,14 +95,14 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       gap: 0.5rem;
       padding: 0.55rem 0.7rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
       color: var(--p-text-color);
       text-decoration: none;
       min-width: 0;
 
       &:hover { background: var(--p-content-hover-background); }
-      .title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+      .title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--synap-text-sm); }
       &.done .title { text-decoration: line-through; color: var(--p-text-muted-color); }
     }
 
@@ -129,8 +125,8 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       padding: 0.35rem 0.7rem 0.45rem 1.4rem;
       border: 1px solid var(--p-content-border-color);
       border-top: 0;
-      border-radius: 0 0 var(--p-border-radius, 8px) var(--p-border-radius, 8px);
-      font-size: 0.85rem;
+      border-radius: 0 0 var(--synap-radius-control) var(--synap-radius-control);
+      font-size: var(--synap-text-sm);
 
       label { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.2rem 0; cursor: pointer; overflow-wrap: anywhere; }
       input { margin-top: 0.15rem; accent-color: var(--p-primary-color); cursor: pointer; }
@@ -139,22 +135,21 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
 
     .row.open > .task { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 
-    .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; flex-shrink: 0; font-size: 0.72rem; color: var(--p-text-muted-color); }
+    .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; flex-shrink: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .chip { padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--p-content-hover-background); white-space: nowrap; }
-    .chip.high { color: var(--p-red-500, #ef4444); font-weight: 600; }
-    .chip.low { opacity: 0.75; }
-    .chip.overdue { background: color-mix(in srgb, var(--p-red-500, #ef4444) 15%, transparent); color: var(--p-red-500, #ef4444); font-weight: 600; }
+    .chip.high { color: var(--synap-overdue); font-weight: 600; }
+    .chip.overdue { background: color-mix(in srgb, var(--synap-overdue) 9%, transparent); color: var(--synap-overdue); font-weight: 600; }
     .chip.area { background: none; border: 1px solid var(--p-content-border-color); }
 
     .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
 
     .column {
       padding: 0.6rem;
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-hover-background);
       min-width: 0;
 
-      h4 { margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 700; display: flex; justify-content: space-between; }
+      h3 { margin: 0 0 0.5rem; font-size: var(--synap-text-xs); font-weight: 700; display: flex; justify-content: space-between; }
       .task { flex-direction: column; align-items: stretch; cursor: grab; }
       .task .meta { flex-wrap: wrap; }
     }
@@ -163,7 +158,7 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
     .cdk-drag-placeholder { opacity: 0.35; }
     .cdk-drop-list-dragging .task:not(.cdk-drag-placeholder) { transition: transform 0.2s ease; }
 
-    .empty { margin: 0.25rem 0; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .empty { margin: 0.25rem 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     @media (max-width: 767px) {
       .board { grid-template-columns: 1fr; }
@@ -171,7 +166,7 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
   `],
   template: `
     <div class="bar">
-      <h3>Tareas</h3>
+      <h2>Tareas</h2>
       <div class="controls">
         <label class="switch">
           <p-toggleswitch [ngModel]="store.includeDescendants()" (ngModelChange)="store.setIncludeDescendants($event)" inputId="with-descendants" />
@@ -206,14 +201,14 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
         @if (status !== 'done' || tasks.length > 0) {
           <div class="group">
             @if (status === 'done') {
-              <h4>
+              <h3>
                 <button type="button" (click)="showDone.set(!showDone())" [attr.aria-expanded]="showDone()">
                   <i [class]="showDone() ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
                   {{ statusLabel(status) }} · {{ tasks.length }}
                 </button>
-              </h4>
+              </h3>
             } @else {
-              <h4>{{ statusLabel(status) }} · {{ tasks.length }}</h4>
+              <h3>{{ statusLabel(status) }} · {{ tasks.length }}</h3>
             }
             @if (status !== 'done' || showDone()) {
               <div class="tasks">
@@ -232,7 +227,7 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
         @for (status of statuses; track status) {
           @let tasks = store.groups()[status];
           <section class="column" [attr.aria-label]="statusLabel(status)">
-            <h4><span>{{ statusLabel(status) }}</span><span>{{ tasks.length }}</span></h4>
+            <h3><span>{{ statusLabel(status) }}</span><span>{{ tasks.length }}</span></h3>
             <div class="tasks" cdkDropList [cdkDropListData]="status" (cdkDropListDropped)="drop($event)">
               @for (task of tasks; track task.id) {
                 <a class="task" cdkDrag [cdkDragData]="task" [routerLink]="['/app/tareas', task.id]" [class.done]="task.status === 'done'">
@@ -262,8 +257,8 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
                 [attr.aria-controls]="'checklist-' + task.id"
                 [attr.aria-label]="'Checklist: ' + task.checklistDone + ' de ' + task.checklistTotal"
               >
-                <i class="pi pi-check-square" style="font-size: 0.65rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}
-                <i [class]="open ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" style="font-size: 0.6rem"></i>
+                <i class="pi pi-check-square" style="font-size: var(--synap-text-xs)"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}
+                <i [class]="open ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" style="font-size: var(--synap-text-xs)"></i>
               </button>
             }
           </span>
@@ -292,16 +287,16 @@ import { TaskQuickCreateComponent } from './task-quick-create.component';
       <span class="chip" [class.high]="task.priority === 'high'" [class.low]="task.priority === 'low'">{{ priorityLabel(task) }}</span>
       @if (task.dueDate) {
         <span class="chip" [class.overdue]="overdue(task)" [attr.title]="overdue(task) ? 'Vencida' : null">
-          <i class="pi pi-calendar" style="font-size: 0.65rem"></i> {{ due(task) }}
+          <i class="pi pi-calendar" style="font-size: var(--synap-text-xs)"></i> {{ due(task) }}
         </span>
       }
       @if (task.recurrence) {
         <span class="chip" [attr.title]="ruleOf(task.recurrence)" [attr.aria-label]="'Se repite: ' + ruleOf(task.recurrence)">
-          <i class="pi pi-replay" style="font-size: 0.65rem"></i>
+          <i class="pi pi-replay" style="font-size: var(--synap-text-xs)"></i>
         </span>
       }
       @if (task.checklistTotal > 0 && !inList) {
-        <span class="chip"><i class="pi pi-check-square" style="font-size: 0.65rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
+        <span class="chip"><i class="pi pi-check-square" style="font-size: var(--synap-text-xs)"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
       }
     </ng-template>
   `,

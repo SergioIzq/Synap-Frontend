@@ -26,6 +26,7 @@ import { BriefingSettingsComponent } from '../components/briefing-settings.compo
 import { WeeklyReviewSettingsComponent } from '../components/weekly-review-settings.component';
 import { CalendarSettingsComponent } from '../components/calendar-settings.component';
 import { TelegramSettingsComponent } from '../components/telegram-settings.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 const GROQ_KEYS_URL = 'https://console.groq.com/keys';
 const IOS_SHORTCUT_DOCS_URL = 'https://github.com/SergioIzq/Synap-Workspace/blob/main/docs/ios-shortcut-setup.md';
@@ -42,6 +43,7 @@ interface ModelOption {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     FormsModule,
     ButtonModule,
@@ -69,13 +71,8 @@ interface ModelOption {
      */
     :host { display: block; container-type: inline-size; }
 
-    h2 { margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
 
-    .page-subtitle {
-      margin: 0 0 1.5rem;
-      color: var(--p-text-muted-color);
-      font-size: 0.925rem;
-    }
+    app-page-header { margin-bottom: 1.75rem; }
 
     .sections { columns: 1; column-gap: 1.25rem; }
     .sections > p-card { display: block; break-inside: avoid; margin-bottom: 1.25rem; }
@@ -89,15 +86,15 @@ interface ModelOption {
       gap: 0.75rem;
       margin-bottom: 0.25rem;
 
-      h3 { margin: 0; font-size: 1rem; font-weight: 650; flex: 1; }
-      i { color: var(--p-primary-color); font-size: 1.1rem; }
+      h2 { margin: 0; font-size: var(--synap-text-md); font-weight: 650; flex: 1; }
+      i { color: var(--p-primary-color); font-size: var(--synap-text-lg); }
     }
 
     .sound-toggle { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
     .section-description {
       margin: 0 0 1.25rem;
       color: var(--p-text-muted-color);
-      font-size: 0.875rem;
+      font-size: var(--synap-text-sm);
       line-height: 1.55;
 
       a { color: var(--p-primary-color); }
@@ -105,7 +102,7 @@ interface ModelOption {
 
     .field { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem; }
 
-    .field-label { font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    .field-label { font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
 
     .key-status {
       display: flex;
@@ -115,11 +112,11 @@ interface ModelOption {
       padding: 0.75rem 1rem;
       margin-bottom: 1rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       background: var(--synap-page-bg);
 
-      code { font-size: 0.9rem; }
-      .muted { color: var(--p-text-muted-color); font-size: 0.8rem; }
+      code { font-size: var(--synap-text-sm); }
+      .muted { color: var(--p-text-muted-color); font-size: var(--synap-text-xs); }
       .spacer { flex: 1; }
     }
 
@@ -136,7 +133,7 @@ interface ModelOption {
       display: flex;
       gap: 0.5rem;
       margin: 0.75rem 0 0;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
 
       i { margin-top: 0.1rem; }
@@ -147,7 +144,7 @@ interface ModelOption {
       gap: 0.5rem;
       margin: 1rem 0 0.5rem;
 
-      input { flex: 1; font-family: var(--synap-font-mono); font-size: 0.85rem; }
+      input { flex: 1; font-family: var(--synap-font-mono); font-size: var(--synap-text-sm); }
     }
 
 
@@ -162,14 +159,13 @@ interface ModelOption {
       min-width: 0;
 
       span { overflow: hidden; text-overflow: ellipsis; }
-      ::ng-deep .p-tag { flex-shrink: 0; font-size: 0.7rem; }
+      ::ng-deep .p-tag { flex-shrink: 0; font-size: var(--synap-text-xs); }
     }
 
-    .model-hint { margin: 0; font-size: 0.8rem; color: var(--p-text-muted-color); line-height: 1.45; }
+    .model-hint { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); line-height: 1.45; }
   `],
   template: `
-    <h2>Configuración</h2>
-    <p class="page-subtitle">Tu asistente, tus accesos y tu cuenta.</p>
+    <app-page-header heading="Configuración" intro="Tu asistente, tus accesos y tu cuenta." />
 
     @if (settingsStore.error()) {
       <p-message severity="error" styleClass="w-full" style="margin-bottom: 1rem">{{ settingsStore.error() }}</p-message>
@@ -184,7 +180,7 @@ interface ModelOption {
         <p-card id="ai">
           <div class="section-header">
             <i class="pi pi-sparkles"></i>
-            <h3>Asistente IA</h3>
+            <h2>Asistente IA</h2>
             @if (settings.ai.hasGroqKey) {
               <p-tag severity="success" value="Configurado" icon="pi pi-check" />
             } @else {
@@ -298,7 +294,7 @@ interface ModelOption {
         <p-card id="memoria">
           <div class="section-header">
             <i class="pi pi-lightbulb"></i>
-            <h3>Memoria</h3>
+            <h2>Memoria</h2>
           </div>
           <p class="section-description">
             Lo que el asistente sabe de ti y tiene en cuenta en todas sus respuestas: preferencias, contexto, objetivos.
@@ -311,7 +307,7 @@ interface ModelOption {
         <p-card id="briefing">
           <div class="section-header">
             <i class="pi pi-sun"></i>
-            <h3>Briefing diario</h3>
+            <h2>Briefing diario</h2>
           </div>
           <p class="section-description">
             Lo que tienes por delante cada mañana, sin tener que preguntarlo. Llega por Telegram.
@@ -323,7 +319,7 @@ interface ModelOption {
         <p-card id="revision-semanal">
           <div class="section-header">
             <i class="pi pi-check-circle"></i>
-            <h3>Revisión semanal</h3>
+            <h2>Revisión semanal</h2>
           </div>
           <p class="section-description">
             Un recordatorio para repasar la semana: la bandeja, lo vencido, lo que viene y las notas en marcha.
@@ -335,7 +331,7 @@ interface ModelOption {
         <p-card id="calendario">
           <div class="section-header">
             <i class="pi pi-calendar"></i>
-            <h3>Calendario</h3>
+            <h2>Calendario</h2>
           </div>
           <p class="section-description">
             Lo que tienes en el día, para que el briefing y el asistente lo tengan en cuenta. Synap solo lo lee.
@@ -347,7 +343,7 @@ interface ModelOption {
         <p-card id="telegram">
           <div class="section-header">
             <i class="pi pi-send"></i>
-            <h3>Telegram</h3>
+            <h2>Telegram</h2>
           </div>
           <p class="section-description">
             El canal por el que Synap te avisa de tus recordatorios. Conecta tu cuenta una vez y te llegarán ahí.
@@ -359,7 +355,7 @@ interface ModelOption {
         <p-card id="ios">
           <div class="section-header">
             <i class="pi pi-mobile"></i>
-            <h3>Atajo de iOS</h3>
+            <h2>Atajo de iOS</h2>
             @if (tokenStatus()?.hasToken) {
               <p-tag severity="success" value="Token activo" />
             } @else if (tokenStatus()) {
@@ -399,7 +395,7 @@ interface ModelOption {
         <p-card id="appearance">
           <div class="section-header">
             <i class="pi pi-palette"></i>
-            <h3>Apariencia</h3>
+            <h2>Apariencia</h2>
           </div>
           <p class="section-description">Se guarda en este dispositivo. "Sistema" sigue el modo claro u oscuro de tu dispositivo.</p>
           <p-selectbutton
@@ -430,7 +426,7 @@ interface ModelOption {
         <p-card id="account">
           <div class="section-header">
             <i class="pi pi-user"></i>
-            <h3>Cuenta</h3>
+            <h2>Cuenta</h2>
           </div>
           <app-account-settings [email]="settings.email" />
         </p-card>

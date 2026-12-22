@@ -75,11 +75,11 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
     .sheet {
       padding: 1.25rem 1.4rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
 
-    h1 { margin: 0 0 0.4rem; font-size: 1.45rem; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+    h1 { margin: 0 0 0.6rem; font-size: 2rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
     h1.untitled { color: var(--p-text-muted-color); font-weight: 500; }
 
     .meta {
@@ -87,7 +87,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       flex-wrap: wrap;
       gap: 0.35rem 0.9rem;
       margin-bottom: 1.1rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
 
       .type { color: var(--p-primary-color); font-weight: 600; }
@@ -100,7 +100,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       align-items: center;
       gap: 0.35rem;
       margin: -0.6rem 0 1rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
       min-width: 0;
 
@@ -113,14 +113,17 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
       margin: 0;
       padding: 1rem;
       overflow-x: auto;
-      font-size: 0.875rem;
+      font-size: var(--synap-text-sm);
       font-family: var(--synap-font-mono, monospace);
-      background: var(--synap-code-bg);
-      border-radius: 8px;
+      /* Siempre oscuro, como la tarjeta de código: el resaltado (github-dark) está hecho para eso. */
+      color-scheme: dark;
+      background: var(--synap-code-card-bg);
+      color: var(--p-text-color);
+      border-radius: var(--synap-radius-control);
     }
 
-    .bookmark img { max-width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; margin-bottom: 0.75rem; }
-    .bookmark h2 { margin: 0 0 0.35rem; font-size: 1.1rem; }
+    .bookmark img { max-width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--synap-radius-control); margin-bottom: 0.75rem; }
+    .bookmark h2 { margin: 0 0 0.35rem; font-size: var(--synap-text-lg); }
     .bookmark a { overflow-wrap: anywhere; }
 
     .tags { margin-top: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -128,16 +131,16 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
     .edit-form { display: grid; gap: 0.75rem; }
     .edit-form textarea { min-height: 240px; font-family: inherit; }
     .edit-actions { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; }
-    .hint { font-size: 0.75rem; color: var(--p-text-muted-color); margin-right: auto; }
+    .hint { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); margin-right: auto; }
 
     .related { margin-top: 1.5rem; }
-    .related h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
-    .related a { display: block; padding: 0.35rem 0; font-size: 0.9rem; color: var(--p-primary-color); text-decoration: none; }
+    .related h2 { margin: 0 0 0.5rem; font-size: var(--synap-text-md); }
+    .related a { display: block; padding: 0.35rem 0; font-size: var(--synap-text-sm); color: var(--p-primary-color); text-decoration: none; }
     .related a:hover { text-decoration: underline; }
 
     .tag-ask { display: inline-flex; align-items: center; gap: 0.1rem; }
     .tag-ask ::ng-deep .p-button { width: 1.75rem; height: 1.75rem; }
-    .ai-hint { display: block; margin: -0.5rem 0 1rem; text-align: right; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .ai-hint { display: block; margin: -0.5rem 0 1rem; text-align: right; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     @media (max-width: 767px) {
       .sheet { padding: 1rem; }
@@ -278,7 +281,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
                 @if (n.metadataDescription) {
                   <p>{{ n.metadataDescription }}</p>
                 }
-                <a [href]="n.content" target="_blank" rel="noopener">{{ n.content }} <i class="pi pi-external-link" style="font-size: 0.75rem"></i></a>
+                <a [href]="n.content" target="_blank" rel="noopener">{{ n.content }} <i class="pi pi-external-link" style="font-size: var(--synap-text-xs)"></i></a>
               </div>
             }
             @default {
@@ -311,7 +314,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
 
       @if ((connections()?.length ?? 0) > 0 && !editing()) {
         <section class="related">
-          <h3>Conexiones</h3>
+          <h2>Conexiones</h2>
           @for (related of connections()!; track related.id) {
             <a [routerLink]="['/app/notes', related.id]">{{ related.title ?? preview(related.content) }}</a>
           }
@@ -323,7 +326,7 @@ const TYPE_META: Record<NoteType, { icon: string; label: string }> = {
     } @else {
       <div class="empty-block">
         <i class="pi pi-question-circle"></i>
-        <h3>Nota no encontrada</h3>
+        <h1>Nota no encontrada</h1>
         <p>Puede que se haya eliminado o que el enlace no sea correcto.</p>
         <p-button label="Volver a tus notas" icon="pi pi-arrow-left" routerLink="/app/notes" />
       </div>
