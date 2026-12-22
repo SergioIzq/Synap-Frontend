@@ -11,7 +11,7 @@ import { MenuModule } from 'primeng/menu';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
-import { AreaDetail, AreaNode, Note, areaHex, areaIconClass } from '../../../core/models';
+import { AreaDetail, AreaNode, Note, areaTone, areaIconClass } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
 import { NoteService } from '../../../core/services/api/note.service';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
@@ -51,7 +51,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     TagModule,
   ],
   styles: [`
-    :host { display: block; }
+    :host { display: block; grid-area: 2 / 2; min-width: 0; }
 
     nav.crumbs {
       display: flex;
@@ -59,29 +59,29 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       align-items: center;
       gap: 0.3rem;
       margin-bottom: 0.4rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
 
       a { color: inherit; text-decoration: none; }
       a:hover { color: var(--p-text-color); text-decoration: underline; }
-      i { font-size: 0.6rem; }
+      i { font-size: var(--synap-text-xs); }
     }
 
-    header {
+    .head {
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
       margin-bottom: 1.25rem;
 
-      .icon { font-size: 1.4rem; margin-top: 0.3rem; }
+      .icon { font-size: 2rem; margin-top: 0.55rem; }
       .title { flex: 1; min-width: 0; }
-      h2 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+      h1 { margin: 0; font-size: var(--synap-text-title); font-weight: 800; line-height: 1.05; letter-spacing: -0.045em; text-wrap: balance; overflow-wrap: anywhere; }
       .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.3rem; }
       .actions { display: flex; gap: 0.25rem; flex-shrink: 0; }
     }
 
-    section { margin-bottom: 1.75rem; }
-    section > h3, .section-head h3 { margin: 0; font-size: 1rem; }
+    section { margin-bottom: 2.25rem; }
+    section > h2, .section-head h2 { margin: 0; font-size: var(--synap-text-lg); }
     .section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
 
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 0.6rem; }
@@ -92,8 +92,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       gap: 0.4rem;
       padding: 0.75rem 0.85rem;
       border: 1px solid var(--p-content-border-color);
-      border-left: 4px solid var(--card-color, var(--p-content-border-color));
-      border-radius: var(--p-border-radius, 8px);
+            border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
       color: var(--p-text-color);
       text-decoration: none;
@@ -101,7 +100,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
 
       &:hover { background: var(--p-content-hover-background); }
       .name { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; overflow-wrap: anywhere; }
-      .info { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.75rem; color: var(--p-text-muted-color); }
+      .info { display: flex; justify-content: space-between; gap: 0.5rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     }
 
     :host ::ng-deep .p-progressbar { height: 0.35rem; }
@@ -117,32 +116,32 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       display: block;
       padding: 0.55rem 0.7rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 8px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
       color: var(--p-text-color);
       text-decoration: none;
-      font-size: 0.9rem;
+      font-size: var(--synap-text-sm);
       overflow-wrap: anywhere;
       &:hover { background: var(--p-content-hover-background); }
     }
 
-    .empty { margin: 0; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .empty { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
-    .missing { text-align: center; padding: 3rem 1rem; i { font-size: 2rem; color: var(--p-text-muted-color); } }
+    .missing { text-align: center; padding: 3rem 1rem; i { font-size: var(--synap-text-xl); color: var(--p-text-muted-color); } h1 { font-size: var(--synap-text-xl); } }
 
     .move-form { display: flex; flex-direction: column; gap: 0.75rem; }
-    .move-form p { margin: 0; font-size: 0.85rem; color: var(--p-text-muted-color); }
+    .move-form p { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
 
     @media (max-width: 767px) {
-      header .actions .label-btn { display: none; }
+      .head .actions .label-btn { display: none; }
     }
   `],
   template: `
     @if (state() === 'missing') {
       <div class="missing">
         <i class="pi pi-folder-open"></i>
-        <h3>No se encontró este elemento</h3>
+        <h1>No se encontró este elemento</h1>
         <p class="empty">Puede que se haya borrado o que el enlace no sea tuyo.</p>
         <p-button label="Volver a Ámbitos" icon="pi pi-arrow-left" routerLink="/app/ambitos" />
       </div>
@@ -155,10 +154,10 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
         }
       </nav>
 
-      <header>
+      <header class="head">
         <i class="icon" [class]="iconClass()" [style.color]="color()"></i>
         <div class="title">
-          <h2>{{ a.name }}</h2>
+          <h1>{{ a.name }}</h1>
           <div class="sub">
             @if (a.kind) {
               <p-tag [value]="a.kind" severity="secondary" />
@@ -181,7 +180,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
 
       @if (a.children.length > 0) {
         <section>
-          <h3 style="margin-bottom: 0.75rem">{{ childrenTitle() }}</h3>
+          <h2 style="margin-bottom: 0.75rem">{{ childrenTitle() }}</h2>
           <div
             class="cards"
             cdkDropList
@@ -219,7 +218,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
 
       <section>
         <div class="section-head">
-          <h3>Notas</h3>
+          <h2>Notas</h2>
           @if (!a.archived) {
             <p-button label="Nueva nota" icon="pi pi-plus" size="small" severity="secondary" [text]="true" (onClick)="createNote()" />
           }
@@ -273,7 +272,7 @@ export class AreaPage {
 
   protected readonly color = computed(() => {
     const a = this.area();
-    return a ? areaHex(a.color ?? [...a.path].reverse().find((crumb) => crumb.color)?.color) : null;
+    return a ? areaTone(a.color ?? [...a.path].reverse().find((crumb) => crumb.color)?.color) : null;
   });
 
   protected readonly iconClass = computed(() => `icon ${areaIconClass(this.area()?.icon)}`);
@@ -446,7 +445,7 @@ export class AreaPage {
   }
 
   protected childColor(child: AreaNode): string | null {
-    return areaHex(child.color) ?? this.color();
+    return areaTone(child.color) ?? this.color();
   }
 
   protected childIcon(child: AreaNode): string {

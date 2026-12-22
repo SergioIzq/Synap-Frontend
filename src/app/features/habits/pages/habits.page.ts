@@ -3,11 +3,12 @@ import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
-import { Habit, areaHex, areaIconClass, habitFrequencyLabel } from '../../../core/models';
+import { Habit, areaTone, areaIconClass, habitFrequencyLabel } from '../../../core/models';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { HabitDialogComponent } from '../components/habit-dialog.component';
 import { HabitGridComponent } from '../components/habit-grid.component';
 import { HabitsStore } from '../store/habits.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 /**
  * La página «Hábitos» (specs/habitos «[FRONT] Página Hábitos»): cada hábito con sus rachas, su
@@ -17,42 +18,35 @@ import { HabitsStore } from '../store/habits.store';
   selector: 'app-habits-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, HabitDialogComponent, HabitGridComponent, MessageModule, SkeletonModule],
+  imports: [PageHeaderComponent, ButtonModule, HabitDialogComponent, HabitGridComponent, MessageModule, SkeletonModule],
   styles: [`
-    .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; max-width: 60rem; }
-    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-    h2 { margin: 0; font-size: 1.35rem; }
-    .intro { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); }
+    .page { display: flex; flex-direction: column; gap: 1rem; }
+    .intro { margin: 0.15rem 0 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.75rem; }
     .card {
       display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem;
-      border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius, 6px);
+      border: 1px solid var(--p-content-border-color); border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
     }
     .head { display: flex; align-items: center; gap: 0.6rem; }
-    .head i.icon { font-size: 1.1rem; }
+    .head i.icon { font-size: var(--synap-text-lg); }
     .name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-    .freq { font-size: 0.78rem; color: var(--p-text-muted-color); }
-    .stats { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
-    .stats strong { display: block; font-size: 1.1rem; color: var(--p-text-color); }
+    .freq { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
+    .stats { display: flex; gap: 1rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
+    .stats strong { display: block; font-size: var(--synap-text-lg); color: var(--p-text-color); }
     .actions { display: flex; }
-    .empty { padding: 2rem 1rem; text-align: center; color: var(--p-text-muted-color); border: 1px dashed var(--p-content-border-color); border-radius: var(--p-border-radius, 6px); }
-    .empty i { font-size: 1.6rem; display: block; margin-bottom: 0.5rem; }
+    .empty { padding: 2rem 1rem; text-align: center; color: var(--p-text-muted-color); border: 1px dashed var(--p-content-border-color); border-radius: var(--synap-radius-control); }
+    .empty i { font-size: var(--synap-text-xl); display: block; margin-bottom: 0.5rem; }
     .empty p { margin: 0 0 0.75rem; }
-    h3 { margin: 0.5rem 0 0; font-size: 1rem; }
     .archived { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
     .archived li { display: flex; align-items: center; gap: 0.5rem; }
     .archived .name { font-weight: 400; }
   `],
   template: `
     <div class="page">
-      <div class="top">
-        <div>
-          <h2>Hábitos</h2>
-          <p class="intro">Marca cada día lo que cumples. Puedes corregir hoy y los 7 días anteriores.</p>
-        </div>
-        <p-button label="Nuevo hábito" icon="pi pi-plus" size="small" (onClick)="dialog().open()" />
-      </div>
+      <app-page-header heading="Hábitos" intro="Marca cada día lo que cumples. Puedes corregir hoy y los 7 días anteriores.">
+        <p-button label="Nuevo hábito" icon="pi pi-plus" (onClick)="dialog().open()" />
+      </app-page-header>
 
       @if (store.error(); as error) {
         <p-message severity="error" styleClass="w-full"><span>{{ error }}</span></p-message>
@@ -165,7 +159,7 @@ export class HabitsPage implements OnInit {
   }
 
   protected color(habit: Habit): string | null {
-    return areaHex(habit.color);
+    return areaTone(habit.color);
   }
 
   protected frequency(habit: Habit): string {

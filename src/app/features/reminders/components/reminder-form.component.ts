@@ -33,14 +33,14 @@ interface RecurrenceOption {
     .char-count {
       display: block;
       margin-top: 0.25rem;
-      font-size: 0.75rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
       text-align: right;
     }
 
     .buttons { display: flex; gap: 0.5rem; justify-content: flex-end; }
 
-    .field-error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .field-error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
   `],
   template: `
     <form (submit)="$event.preventDefault(); submit()">

@@ -31,7 +31,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
       padding: calc(0.45rem + env(safe-area-inset-top)) 1rem 0.45rem;
       background: #b45309;
       color: #fff;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       font-weight: 600;
       text-align: center;
       box-shadow: 0 2px 8px rgb(0 0 0 / 20%);

@@ -21,18 +21,18 @@ import { TaskTemplatesStore } from '../store/task-templates.store';
   imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, RouterLink, SelectModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input { width: 100%; min-width: 0; }
     :host ::ng-deep .p-select { width: 100%; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; max-height: 16rem; overflow-y: auto; }
-    li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: 0.88rem; }
+    li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: var(--synap-text-sm); }
     .title { min-width: 0; overflow-wrap: anywhere; }
-    .due { flex-shrink: 0; text-align: right; font-size: 0.78rem; color: var(--p-text-muted-color); }
-    .due.past { color: var(--p-red-500, #ef4444); }
-    .muted { margin: 0; font-size: 0.88rem; color: var(--p-text-muted-color); }
-    .error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .due { flex-shrink: 0; text-align: right; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
+    .due.past { color: var(--synap-overdue); }
+    .muted { margin: 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
+    .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-    .manage { margin-right: auto; font-size: 0.82rem; color: var(--p-primary-color); }
+    .manage { margin-right: auto; font-size: var(--synap-text-xs); color: var(--p-primary-color); }
   `],
   template: `
     <p-dialog

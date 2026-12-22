@@ -40,7 +40,7 @@ import { AuthStore } from '../../../core/stores/auth.store';
       gap: 0.4rem;
       margin-bottom: 1.25rem;
 
-      label { font-size: 0.9rem; font-weight: 500; }
+      label { font-size: var(--synap-text-sm); font-weight: 500; }
 
       p-inputtext, p-password { width: 100%; }
 
@@ -49,14 +49,14 @@ import { AuthStore } from '../../../core/stores/auth.store';
 
     .forgot-link {
       align-self: flex-end;
-      font-size: 0.825rem;
+      font-size: var(--synap-text-xs);
       margin-top: 0.15rem;
     }
 
     .footer-link {
       margin-top: 1rem;
       text-align: center;
-      font-size: 0.9rem;
+      font-size: var(--synap-text-sm);
       color: var(--p-text-muted-color);
     }
   `],

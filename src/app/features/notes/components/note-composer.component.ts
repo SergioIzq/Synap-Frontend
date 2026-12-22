@@ -58,7 +58,7 @@ const MAX_TAGS = 10;
       gap: 0.6rem;
       padding: 0.9rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
       box-shadow: var(--synap-card-hover-shadow);
       animation: open 0.16s ease-out;
@@ -78,7 +78,7 @@ const MAX_TAGS = 10;
     }
 
     .actions { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
-    .hint { font-size: 0.75rem; color: var(--p-text-muted-color); }
+    .hint { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .status ::ng-deep .p-select { min-width: 150px; }
     .area { width: 200px; }
 

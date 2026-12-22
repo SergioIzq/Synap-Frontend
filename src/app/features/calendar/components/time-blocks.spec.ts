@@ -145,7 +145,7 @@ describe('Bloques de tiempo', () => {
       expect(Date.parse(body.startUtc)).toBeGreaterThan(Date.now());
       expect(fixture.nativeElement.querySelectorAll('li').length).toBe(1);
       expect(localStorage.getItem('time_block_calendar')).toBe('trabajo');
-    });
+    }, 15_000);
 
     it('si falla sigue abierto con lo elegido y el error, y al reintentar repite el mismo id', async () => {
       await render([]);

@@ -35,9 +35,9 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .intro { margin: 0 0 1.25rem; color: var(--p-text-muted-color); font-size: 0.925rem; line-height: 1.5; }
+    .intro { margin: 0 0 1.25rem; color: var(--p-text-muted-color); font-size: var(--synap-text-sm); line-height: 1.5; }
     .fields { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
-    .footer-link { margin-top: 1rem; text-align: center; font-size: 0.9rem; color: var(--p-text-muted-color); }
+    .footer-link { margin-top: 1rem; text-align: center; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
   `],
   template: `
     <p-card header="Elegir contraseña nueva">

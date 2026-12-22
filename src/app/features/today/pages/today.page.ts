@@ -1,25 +1,23 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
 import { MessageModule } from 'primeng/message';
-import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import {
-  TASK_PRIORITY_LABELS,
-  TodayEvent,
   TodaySection,
   TodayTask,
-  areaHex,
+  areaTone,
   areaIconClass,
   describeRecurrence,
   formatDueDate,
 } from '../../../core/models';
-import { formatDateTime, parseApiDate } from '../../../core/utils/dates';
+import { formatDateTime } from '../../../core/utils/dates';
 import { AreasStore } from '../../areas/store/areas.store';
+import { PageHeaderComponent } from '../../../shared/components/page-header.component';
+import { DayThreadComponent } from '../components/day-thread.component';
+import { daySummary, localDay } from '../day-thread';
 import { TodayStore } from '../store/today.store';
 
 interface TaskSectionView {
@@ -29,323 +27,254 @@ interface TaskSectionView {
 }
 
 /**
- * La página «Hoy» (specs/vista-hoy «Página Hoy como inicio»): lo que toca en el día local, en el
- * orden vencidas, eventos, vencen hoy, en curso, recordatorios y nota rescatada, omitiendo las
+ * La página «Hoy» (specs/vista-hoy «Página Hoy como inicio»): el día en una línea de tiempo y,
+ * debajo, las tareas (vencidas, vencen hoy, en curso), los hábitos y la nota rescatada, omitiendo las
  * secciones vacías. Las acciones rápidas recargan la vista sin recargar la página.
  */
 @Component({
   selector: 'app-today-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, CheckboxModule, FormsModule, MessageModule, NgTemplateOutlet, RouterLink, SelectModule, SkeletonModule],
+  imports: [ButtonModule, DayThreadComponent, MessageModule, PageHeaderComponent, RouterLink, SkeletonModule],
   styles: [`
-    .page { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; max-width: 52rem; }
-    .habit { gap: 0.6rem; }
-    .habit label { cursor: pointer; }
-    .habit.done label { color: var(--p-text-muted-color); text-decoration: line-through; }
-    .streak { font-size: 0.8rem; color: var(--p-text-muted-color); white-space: nowrap; }
+    :host { display: block; container-type: inline-size; }
+    .page { display: flex; flex-direction: column; gap: 1.25rem; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    h2 { margin: 0 0 0.4rem; font-size: var(--synap-text-lg); font-weight: 700; letter-spacing: -0.015em; }
 
-    .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
-    h2 { margin: 0; font-size: 1.35rem; }
-    .date { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--p-text-muted-color); text-transform: capitalize; }
-
-    section { display: flex; flex-direction: column; gap: 0.45rem; }
-    h3 {
-      margin: 0;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--p-text-muted-color);
+    .areas { display: flex; gap: 0.4rem; max-width: 100%; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+    .area {
+      flex: none; display: flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.85rem; border: 0;
+      border-radius: var(--synap-radius-pill); background: var(--p-content-background); color: var(--p-text-color);
+      font: inherit; font-size: var(--synap-text-sm); white-space: nowrap; cursor: pointer;
     }
-    h3.danger { color: var(--p-red-500, #ef4444); }
+    .area:hover { background: var(--p-content-hover-background); }
+    .area[aria-pressed='true'] { background: var(--p-text-color); color: var(--synap-page-bg); }
+    .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--color, var(--p-text-muted-color)); }
+    .area[aria-pressed='true'] .dot { background: currentColor; }
 
-    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    app-day-thread { margin: 0.5rem 0 0.75rem; }
 
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.6rem 0.75rem;
-      border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
-      background: var(--p-content-background);
+    .columns { display: grid; gap: 1.75rem; align-items: start; }
+    .tasks { display: flex; flex-direction: column; gap: 1.6rem; padding: 1.25rem 1.4rem; border-radius: var(--synap-radius-card); background: var(--p-content-background); }
+    .side { display: grid; gap: 1.75rem; }
+
+    .task { display: flex; align-items: flex-start; gap: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--p-content-border-color); --tone: var(--color, var(--p-text-muted-color)); }
+    .task:first-child { border-top: 0; }
+    .check {
+      flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-top: 0.05rem; padding: 0; position: relative;
+      border: 2.5px solid var(--tone); border-radius: 50%; background: none; color: transparent; cursor: pointer;
+      i { font-size: var(--synap-text-xs); }
+      /* La zona que se pulsa es mayor que el círculo. */
+      &::after { content: ''; position: absolute; inset: -0.65rem; }
+      &:hover:enabled { background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--tone); }
+      &:disabled { cursor: default; }
+    }
+    .task.done .check { background: var(--tone); color: var(--p-content-background); }
+    .body { flex: 1; min-width: 0; }
+    .title { color: inherit; font-size: var(--synap-text-md); font-weight: 600; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+    a.title:hover { text-decoration: underline; }
+    .task.done .title { color: var(--p-text-muted-color); text-decoration: line-through; }
+    .meta { display: flex; flex-wrap: wrap; gap: 0 0.85rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
+    .meta .where { color: var(--tone); font-weight: 600; }
+    .meta .late, .meta .high { color: var(--synap-overdue); font-weight: 600; }
+    .tomorrow { flex: none; }
+    @media (hover: hover) {
+      .tomorrow { opacity: 0; }
+      .task:hover .tomorrow, .task:focus-within .tomorrow { opacity: 1; }
     }
 
-    .row .body { flex: 1; min-width: 0; }
-    .row .title { margin: 0; font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
-    .row.done .title { text-decoration: line-through; color: var(--p-text-muted-color); }
-    .row a.title { color: inherit; text-decoration: none; }
-    .row a.title:hover { text-decoration: underline; }
-    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.2rem; font-size: 0.78rem; color: var(--p-text-muted-color); }
-    .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; background: var(--p-text-muted-color); }
-    .time { flex-shrink: 0; width: 5.5rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-    .actions { display: flex; flex-shrink: 0; }
-    .more { margin: 0; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .habit { display: flex; align-items: center; gap: 0.8rem; width: 100%; padding: 0.45rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; --tone: var(--color, var(--p-primary-color)); }
+    .habit:disabled { cursor: progress; }
+    .ring { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 2.5px solid var(--tone); border-radius: 50%; color: var(--tone); }
+    .habit[aria-checked='true'] .ring { background: var(--tone); color: var(--synap-page-bg); }
+    .habit strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .habit small { font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
 
-    .empty {
-      padding: 2rem 1rem;
-      text-align: center;
-      color: var(--p-text-muted-color);
-      border: 1px dashed var(--p-content-border-color);
-      border-radius: var(--p-border-radius, 6px);
+    .note { padding: 1.25rem 1.4rem; border-radius: var(--synap-radius-card); background: color-mix(in srgb, var(--p-primary-color) 14%, var(--p-content-background)); }
+    .note h2 { font-size: var(--synap-text-sm); font-weight: 500; }
+    .note a { color: inherit; }
+    .note .title { font-size: var(--synap-text-lg); font-weight: 700; }
+    .note p { margin: 0.4rem 0 0; font-size: var(--synap-text-sm); }
+
+    .more { margin: 0.5rem 0 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
+
+    @container (min-width: 900px) {
+      .columns.both { grid-template-columns: minmax(0, 1fr) 20rem; }
+      .columns.both .side { padding-top: 1.25rem; }
+      .columns:not(.both) .side { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; }
     }
-    .empty i { font-size: 1.6rem; display: block; margin-bottom: 0.5rem; }
-    .empty p { margin: 0; }
-
     @media (max-width: 767px) {
-      .time { width: 4.25rem; }
-      .head .area { width: 100%; }
+      .tasks { padding: 1rem; }
+      .task { flex-wrap: wrap; }
+      .task .body { flex-basis: calc(100% - 2.3rem); }
+      .tomorrow { margin: 0 0 0 1.7rem; }
     }
   `],
   template: `
     <div class="page">
-      <div class="head">
-        <div>
-          <h2>Hoy</h2>
-          <p class="date">{{ longDate() }}</p>
+      <app-page-header [heading]="heading()" [intro]="summary()">
+        <div class="areas" role="group" aria-label="Ámbito">
+          <button type="button" class="area" [attr.aria-pressed]="!store.area()" (click)="setArea(null)">Todos</button>
+          @for (root of areas.roots(); track root.id) {
+            <button type="button" class="area" [attr.aria-pressed]="store.area() === root.id" [style.--color]="tone(root.effectiveColor)" (click)="setArea(root.id)">
+              <span class="dot" aria-hidden="true"></span>{{ root.name }}
+            </button>
+          }
         </div>
-        <p-select
-          class="area"
-          [options]="areaOptions()"
-          optionLabel="label"
-          optionValue="value"
-          size="small"
-          [ngModel]="store.area() ?? ''"
-          (ngModelChange)="setArea($event)"
-          ariaLabel="Ámbito"
-        />
-      </div>
+      </app-page-header>
 
       @if (store.error(); as error) {
         <p-message severity="error" styleClass="w-full"><span>{{ error }}</span></p-message>
       }
 
       @if (!store.view() && store.loading()) {
-        <p-skeleton height="3rem" />
-        <p-skeleton height="3rem" />
-        <p-skeleton height="3rem" />
+        <p-skeleton height="7rem" />
+        <p-skeleton height="16rem" />
       } @else if (store.view(); as view) {
+        @if (view.calendar?.isStale) {
+          <p-message severity="warn" size="small" styleClass="w-full"><span>{{ staleNotice() }}</span></p-message>
+        }
         @if (store.empty()) {
-          <div class="empty">
-            <i class="pi pi-sun"></i>
-            <p>No hay nada pendiente para hoy.</p>
+          <div class="empty-block">
+            <i class="pi pi-sun" aria-hidden="true"></i>
+            <h2>No hay nada pendiente para hoy</h2>
           </div>
         } @else {
-          @for (block of taskSections().slice(0, 1); track block.key) {
-            @if (block.section.total) {
-              <ng-container [ngTemplateOutlet]="tasks" [ngTemplateOutletContext]="{ $implicit: block }" />
-            }
+          @if (view.events.total || view.reminders.total) {
+            <app-day-thread [view]="view" [now]="now()" />
           }
 
-          @if (view.events.total) {
-            <section aria-labelledby="today-events">
-              <h3 id="today-events">Eventos ({{ view.events.total }})</h3>
-              @if (view.calendar?.isStale) {
-                <p-message severity="warn" size="small" styleClass="w-full">
-                  <span>{{ staleNotice() }}</span>
-                </p-message>
-              }
-              <ul>
-                @for (event of view.events.items; track $index) {
-                  <li class="row">
-                    <span class="time">{{ eventTime(event) }}</span>
-                    <div class="body">
-                      <p class="title">{{ event.title || '(sin título)' }}</p>
-                      <div class="meta">
-                        @if (event.calendarName) {
-                          <span><span class="dot" [style.background]="event.calendarColor"></span>{{ event.calendarName }}</span>
-                        }
-                        @if (event.areaName && !store.area()) {
-                          <span>{{ event.areaName }}</span>
-                        }
-                        @if (event.location) {
-                          <span><i class="pi pi-map-marker" style="font-size: 0.7rem"></i> {{ event.location }}</span>
-                        }
-                      </div>
-                    </div>
-                  </li>
-                }
-              </ul>
-              @if (view.events.total > view.events.items.length) {
-                <p class="more">… y {{ view.events.total - view.events.items.length }} más en <a routerLink="/app/calendar">Calendario</a></p>
-              }
-            </section>
-          }
-
-          @for (block of taskSections().slice(1, 2); track block.key) {
-            @if (block.section.total) {
-              <ng-container [ngTemplateOutlet]="tasks" [ngTemplateOutletContext]="{ $implicit: block }" />
-            }
-          }
-
-          @if (view.habits?.total) {
-            <section aria-labelledby="today-habits">
-              <h3 id="today-habits">Hábitos ({{ view.habits!.total }})</h3>
-              <ul>
-                @for (habit of view.habits!.items; track habit.id) {
-                  <li class="row habit" [class.done]="habit.doneToday">
-                    <p-checkbox [binary]="true" [ngModel]="habit.doneToday" [disabled]="store.busy().has(habit.id)"
-                      (onChange)="store.toggleHabit(habit.id, $event.checked)"
-                      [inputId]="'habit-' + habit.id" [ariaLabel]="'Cumplido hoy: ' + habit.name" />
-                    <i [class]="habitIcon(habit.icon)" [style.color]="habitColor(habit.color)" aria-hidden="true"></i>
-                    <label class="body title" [for]="'habit-' + habit.id">{{ habit.name }}</label>
-                    @if (habit.currentStreak > 0) {
-                      <span class="streak" [title]="'Racha de ' + habit.currentStreak + (habit.currentStreak === 1 ? ' día' : ' días')">
-                        <i class="pi pi-bolt"></i> {{ habit.currentStreak }}
-                      </span>
-                    }
-                  </li>
-                }
-              </ul>
-              @if (view.habits!.total > view.habits!.items.length) {
-                <p class="more">… y {{ view.habits!.total - view.habits!.items.length }} más en <a routerLink="/app/habitos">Hábitos</a></p>
-              }
-            </section>
-          }
-
-          @for (block of taskSections().slice(2); track block.key) {
-            @if (block.section.total) {
-              <ng-container [ngTemplateOutlet]="tasks" [ngTemplateOutletContext]="{ $implicit: block }" />
-            }
-          }
-
-          @if (view.reminders.total) {
-            <section aria-labelledby="today-reminders">
-              <h3 id="today-reminders">Recordatorios ({{ view.reminders.total }})</h3>
-              <ul>
-                @for (reminder of view.reminders.items; track reminder.id) {
-                  <li class="row">
-                    <span class="time">{{ clock(reminder.dueAt) }}</span>
-                    <div class="body">
-                      <p class="title">{{ reminder.text }}</p>
-                      @if (reminder.noteTitle) {
-                        <div class="meta"><span>{{ reminder.noteTitle }}</span></div>
+          <div class="columns" [class.both]="taskSections().length && hasSide()">
+            @if (taskSections().length) {
+              <div class="tasks">
+                @for (block of taskSections(); track block.key) {
+                  <section [attr.aria-labelledby]="'today-' + block.key">
+                    <h2 [id]="'today-' + block.key">{{ block.title }}</h2>
+                    <ul>
+                      @for (task of block.section.items; track task.id) {
+                        <li class="task" [class.done]="task.status === 'done'" [style.--color]="tone(task.areaColor)">
+                          <button type="button" class="check" [attr.aria-label]="(task.status === 'done' ? 'Hecha: ' : 'Completar: ') + task.title" title="Completar"
+                            [disabled]="task.status === 'done' || store.busy().has(task.id)" (click)="store.complete(task.id)">
+                            <i class="pi pi-check" aria-hidden="true"></i>
+                          </button>
+                          <div class="body">
+                            <a class="title" [routerLink]="['/app/tareas', task.id]">{{ task.title }}</a>
+                            <div class="meta">
+                              <span class="where">{{ task.areaName }}</span>
+                              @if (!store.area() && task.rootAreaName !== task.areaName) { <span>{{ task.rootAreaName }}</span> }
+                              @if (block.key === 'overdue' && task.dueDate) { <span class="late">Vencía el {{ due(task.dueDate) }}</span> }
+                              @if (block.key === 'inProgress' && task.dueDate) { <span>Vence el {{ due(task.dueDate) }}</span> }
+                              @if (task.priority === 'high') { <span class="high">Prioridad alta</span> }
+                              @if (task.checklistTotal) { <span>{{ task.checklistDone }} de {{ task.checklistTotal }} pasos</span> }
+                              @if (task.recurrence) { <span>{{ ruleOf(task.recurrence) }}</span> }
+                            </div>
+                          </div>
+                          @if (task.status !== 'done' && (block.key !== 'inProgress' || !task.dueDate)) {
+                            <p-button class="tomorrow" label="Para mañana" size="small" severity="secondary" [text]="true"
+                              [ariaLabel]="'Para mañana: ' + task.title" [disabled]="store.busy().has(task.id)" (onClick)="store.postpone(task.id)" />
+                          }
+                        </li>
                       }
-                    </div>
-                  </li>
+                    </ul>
+                    @if (block.section.total > block.section.items.length) {
+                      <p class="more">Y {{ block.section.total - block.section.items.length }} más</p>
+                    }
+                  </section>
                 }
-              </ul>
-              @if (view.reminders.total > view.reminders.items.length) {
-                <p class="more">… y {{ view.reminders.total - view.reminders.items.length }} más en <a routerLink="/app/reminders">Recordatorios</a></p>
-              }
-            </section>
-          }
-
-          @if (view.resurfacedNote; as note) {
-            <section aria-labelledby="today-note">
-              <h3 id="today-note">Para recordar</h3>
-              <div class="row">
-                <i class="pi pi-history"></i>
-                <div class="body">
-                  <a class="title" [routerLink]="['/app/notes', note.id]">{{ note.title || 'Nota sin título' }}</a>
-                  <div class="meta">
-                    <span>Sin tocar hace {{ note.dormantForDays }} días</span>
-                    <span>Relacionada con <a [routerLink]="['/app/notes', note.anchorId]">{{ note.anchorTitle || 'una nota reciente' }}</a></span>
-                  </div>
-                </div>
               </div>
-            </section>
-          }
+            }
+
+            @if (hasSide()) {
+              <div class="side">
+                @if (view.habits?.total) {
+                  <section aria-labelledby="today-habits">
+                    <h2 id="today-habits">Hábitos</h2>
+                    <ul>
+                      @for (habit of view.habits!.items; track habit.id) {
+                        <li>
+                          <button type="button" class="habit" role="checkbox" [attr.aria-checked]="habit.doneToday" [style.--color]="tone(habit.color)"
+                            [disabled]="store.busy().has(habit.id)" (click)="store.toggleHabit(habit.id, !habit.doneToday)">
+                            <span class="ring"><i [class]="habit.doneToday ? 'pi pi-check' : habitIcon(habit.icon)" aria-hidden="true"></i></span>
+                            <span><strong>{{ habit.name }}</strong><small>{{ streak(habit.currentStreak) }}</small></span>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                    @if (view.habits!.total > view.habits!.items.length) {
+                      <p class="more">Y {{ view.habits!.total - view.habits!.items.length }} más en <a routerLink="/app/habitos">Hábitos</a></p>
+                    }
+                  </section>
+                }
+
+                @if (view.resurfacedNote; as note) {
+                  <section class="note" aria-labelledby="today-note">
+                    <h2 id="today-note">Para recordar</h2>
+                    <a class="title" [routerLink]="['/app/notes', note.id]">{{ note.title || 'Nota sin título' }}</a>
+                    <p>
+                      No la tocas desde hace {{ note.dormantForDays }} días y tiene que ver con
+                      <a [routerLink]="['/app/notes', note.anchorId]">{{ note.anchorTitle || 'una nota reciente' }}</a>.
+                    </p>
+                  </section>
+                }
+              </div>
+            }
+          </div>
         }
       }
     </div>
-
-    <ng-template #tasks let-block>
-      <section [attr.aria-labelledby]="'today-' + block.key">
-        <h3 [id]="'today-' + block.key" [class.danger]="block.key === 'overdue'">{{ block.title }} ({{ block.section.total }})</h3>
-        <ul>
-          @for (task of block.section.items; track task.id) {
-            <li class="row" [class.done]="task.status === 'done'">
-              <div class="body">
-                <a class="title" [routerLink]="['/app/tareas', task.id]">{{ task.title }}</a>
-                <div class="meta">
-                  <span><span class="dot" [style.background]="color(task)"></span>{{ task.areaName }}</span>
-                  @if (!store.area() && task.rootAreaName !== task.areaName) {
-                    <span>{{ task.rootAreaName }}</span>
-                  }
-                  <span>Prioridad {{ priority(task) }}</span>
-                  @if (task.checklistTotal) {
-                    <span><i class="pi pi-check-square" style="font-size: 0.7rem"></i> {{ task.checklistDone }}/{{ task.checklistTotal }}</span>
-                  }
-                  @if (task.recurrence) {
-                    <span [attr.title]="ruleOf(task.recurrence)" [attr.aria-label]="'Se repite: ' + ruleOf(task.recurrence)"><i class="pi pi-replay" style="font-size: 0.7rem"></i></span>
-                  }
-                  @if (block.key === 'overdue' && task.dueDate) {
-                    <span>Vencía el {{ due(task.dueDate) }}</span>
-                  }
-                  @if (block.key === 'inProgress' && task.dueDate) {
-                    <span>Vence el {{ due(task.dueDate) }}</span>
-                  }
-                </div>
-              </div>
-              @if (task.status !== 'done') {
-                <div class="actions">
-                  @if (block.key !== 'inProgress' || !task.dueDate) {
-                    <p-button
-                      icon="pi pi-arrow-right"
-                      size="small"
-                      severity="secondary"
-                      [text]="true"
-                      [rounded]="true"
-                      ariaLabel="Para mañana"
-                      title="Para mañana"
-                      [disabled]="store.busy().has(task.id)"
-                      (onClick)="store.postpone(task.id)"
-                    />
-                  }
-                  <p-button
-                    icon="pi pi-check"
-                    size="small"
-                    severity="success"
-                    [text]="true"
-                    [rounded]="true"
-                    ariaLabel="Completar"
-                    title="Completar"
-                    [disabled]="store.busy().has(task.id)"
-                    (onClick)="store.complete(task.id)"
-                  />
-                </div>
-              }
-            </li>
-          }
-        </ul>
-        @if (block.section.total > block.section.items.length) {
-          <p class="more">… y {{ block.section.total - block.section.items.length }} más</p>
-        }
-      </section>
-    </ng-template>
   `,
 })
 export class TodayPage implements OnInit {
   protected readonly store = inject(TodayStore);
-  private readonly areas = inject(AreasStore);
+  protected readonly areas = inject(AreasStore);
+  /** Avanza cada minuto y al volver a la pestaña, que en segundo plano frena los temporizadores. */
+  protected readonly now = signal(new Date());
 
   constructor() {
     onPullToRefresh(() => this.store.load());
+    const tick = () => {
+      if (document.visibilityState === 'hidden') return;
+      const before = this.now();
+      this.now.set(new Date());
+      if (localDay(before) !== localDay(this.now())) void this.store.load();
+    };
+    const timer = setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    });
   }
 
-  /** «Todos» y cada ámbito no archivado; el valor vacío es «Todos». */
-  protected readonly areaOptions = computed(() => [
-    { label: 'Todos', value: '' },
-    ...this.areas.roots().map((root) => ({ label: root.name, value: root.id })),
-  ]);
-
-  /** Vencidas primero; «vencen hoy» y «en curso» van tras los eventos. */
+  /** Vencidas, vencen hoy y en curso, sin las vacías. */
   protected readonly taskSections = computed<TaskSectionView[]>(() => {
     const view = this.store.view();
     if (!view) return [];
-    return [
+    const sections: TaskSectionView[] = [
       { key: 'overdue', title: 'Vencidas', section: view.overdue },
       { key: 'dueToday', title: 'Vencen hoy', section: view.dueToday },
       { key: 'inProgress', title: 'En curso', section: view.inProgress },
     ];
+    return sections.filter((block) => block.section.total > 0);
   });
 
-  protected readonly longDate = computed(() => {
+  protected readonly hasSide = computed(() => {
+    const view = this.store.view();
+    return !!view && (!!view.habits?.total || !!view.resurfacedNote);
+  });
+
+  /** «Martes 22 de diciembre». */
+  protected readonly heading = computed(() => {
     const day = this.store.view()?.date;
-    const date = day ? new Date(`${day}T00:00:00`) : new Date();
-    return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    const date = day ? new Date(`${day}T00:00:00`) : this.now();
+    const text = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  });
+
+  protected readonly summary = computed(() => {
+    const view = this.store.view();
+    return view ? daySummary(view, this.now()) : '';
   });
 
   protected readonly staleNotice = computed(() => {
@@ -361,8 +290,8 @@ export class TodayPage implements OnInit {
     return icon ? areaIconClass(icon) : 'pi pi-check-circle';
   }
 
-  protected habitColor(color: string | null): string | null {
-    return areaHex(color);
+  protected streak(days: number): string {
+    return days === 0 ? 'Sin racha' : days === 1 ? '1 día seguido' : `${days} días seguidos`;
   }
 
   async ngOnInit(): Promise<void> {
@@ -370,16 +299,12 @@ export class TodayPage implements OnInit {
     await Promise.all([this.store.load(), this.areas.ensureLoaded()]);
   }
 
-  protected async setArea(value: string | null): Promise<void> {
-    await this.store.setArea(value || null);
+  protected async setArea(id: string | null): Promise<void> {
+    await this.store.setArea(id);
   }
 
-  protected color(task: TodayTask): string | null {
-    return areaHex(task.areaColor);
-  }
-
-  protected priority(task: TodayTask): string {
-    return TASK_PRIORITY_LABELS[task.priority].toLowerCase();
+  protected tone(color: string | null): string | null {
+    return areaTone(color);
   }
 
   protected due(day: string): string {
@@ -388,13 +313,5 @@ export class TodayPage implements OnInit {
 
   protected ruleOf(recurrence: string): string {
     return describeRecurrence(recurrence);
-  }
-
-  protected eventTime(event: TodayEvent): string {
-    return event.allDay ? 'Todo el día' : this.clock(event.startUtc);
-  }
-
-  protected clock(utc: string): string {
-    return parseApiDate(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   }
 }

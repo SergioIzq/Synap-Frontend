@@ -85,11 +85,13 @@ import { AreasStore } from '../store/areas.store';
      * las propiedades, los recordatorios y las acciones en una columna lateral.
      */
     .layout.wide { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; align-items: start; }
-    .side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .side { min-width: 0; }
     .side .fields { grid-template-columns: 1fr; margin-top: 0; }
-    .side .danger-zone { margin-top: 0; }
+    .side .danger-zone { margin-top: 1.25rem; }
     .side app-note-reminders, .side app-task-blocks { display: block; }
     textarea.tall { min-height: 12rem; }
+
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
     nav.crumbs {
       display: flex;
@@ -97,34 +99,34 @@ import { AreasStore } from '../store/areas.store';
       align-items: center;
       gap: 0.3rem;
       margin-bottom: 0.6rem;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       color: var(--p-text-muted-color);
       a { color: inherit; text-decoration: none; }
       a:hover { color: var(--p-text-color); text-decoration: underline; }
-      i { font-size: 0.6rem; }
+      i { font-size: var(--synap-text-xs); }
     }
 
     .card {
       padding: 1.1rem 1.15rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
 
     .title-row { display: flex; align-items: flex-start; gap: 0.5rem; }
-    .title-input { flex: 1; min-width: 0; font-size: 1.2rem; font-weight: 700; }
+    .title-input { flex: 1; min-width: 0; font-size: var(--synap-text-xl); font-weight: 700; letter-spacing: -0.02em; }
 
     .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.75rem; margin-top: 0.9rem; }
-    label { display: block; margin-bottom: 0.3rem; font-size: 0.75rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     .full { width: 100%; }
     :host ::ng-deep .full .p-select, :host ::ng-deep p-selectbutton { width: 100%; }
-    .overdue { color: var(--p-red-500, #ef4444); font-weight: 600; }
+    .overdue { color: var(--synap-overdue); font-weight: 600; }
     textarea { width: 100%; min-height: 6rem; margin-top: 0.75rem; resize: vertical; }
     .save { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.6rem; }
 
     section { margin-top: 1.25rem; }
-    h3 { margin: 0 0 0.6rem; font-size: 0.95rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    h3 small { font-weight: 500; color: var(--p-text-muted-color); }
+    h2 { margin: 0 0 0.6rem; font-size: var(--synap-text-md); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    h2 small { font-weight: 500; color: var(--p-text-muted-color); }
     :host ::ng-deep .p-progressbar { height: 0.4rem; margin-bottom: 0.75rem; }
 
     .items { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
@@ -134,11 +136,11 @@ import { AreasStore } from '../store/areas.store';
       align-items: center;
       gap: 0.5rem;
       padding: 0.3rem 0.25rem;
-      border-radius: var(--p-border-radius, 6px);
+      border-radius: var(--synap-radius-control);
       background: var(--p-content-background);
 
       .handle { cursor: grab; color: var(--p-text-muted-color); padding: 0.2rem; touch-action: none; }
-      .text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; cursor: text; background: none; border: 0; padding: 0.2rem 0; text-align: left; color: inherit; font: inherit; }
+      .text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--synap-text-sm); cursor: text; background: none; border: 0; padding: 0.2rem 0; text-align: left; color: inherit; font: inherit; }
       &.done .text { text-decoration: line-through; color: var(--p-text-muted-color); }
       input { flex: 1; min-width: 0; }
     }
@@ -149,22 +151,24 @@ import { AreasStore } from '../store/areas.store';
     .add { display: flex; gap: 0.5rem; input { flex: 1; min-width: 0; } }
 
     .danger-zone { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
-    .muted { margin: 0; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .muted { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
-    .missing { text-align: center; padding: 3rem 1rem; i { font-size: 2rem; color: var(--p-text-muted-color); } }
+    .missing { text-align: center; padding: 3rem 1rem; i { font-size: var(--synap-text-xl); color: var(--p-text-muted-color); } h1 { font-size: var(--synap-text-xl); } }
     .move-form { display: flex; flex-direction: column; gap: 0.75rem; }
-    .rule { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.75rem; color: var(--p-text-muted-color); }
+    .rule { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `
     @if (state() === 'missing') {
       <div class="missing">
         <i class="pi pi-check-square"></i>
-        <h3 style="justify-content: center">No se encontró esta tarea</h3>
+        <h1>No se encontró esta tarea</h1>
         <p class="muted">Puede que se haya borrado o que el enlace no sea tuyo.</p>
         <p-button label="Ir a Ámbitos" icon="pi pi-arrow-left" routerLink="/app/ambitos" />
       </div>
     } @else if (task(); as t) {
+      <!-- El título visible es el campo de texto. -->
+      <h1 class="sr-only">{{ t.title }}</h1>
       <nav class="crumbs" aria-label="Ruta">
         <a routerLink="/app/ambitos">Ámbitos</a>
         @for (crumb of t.areaPath; track crumb.id) {
@@ -204,7 +208,7 @@ import { AreasStore } from '../store/areas.store';
               />
             </div>
             <div>
-              <label for="task-due">Fecha límite @if (overdue()) { <span class="overdue">· vencida</span> }</label>
+              <label for="task-due">Fecha límite @if (overdue()) { <span class="overdue">(vencida)</span> }</label>
               <input id="task-due" type="date" pInputText class="full" [class.overdue]="overdue()" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" />
             </div>
             <div>
@@ -250,7 +254,7 @@ import { AreasStore } from '../store/areas.store';
         </form>
 
         <section>
-          <h3>Checklist <small>{{ checklistDone() }}/{{ t.checklist.length }}</small></h3>
+          <h2>Checklist <small>{{ checklistDone() }} de {{ t.checklist.length }}</small></h2>
           @if (t.checklist.length > 0) {
             <p-progressbar [value]="checklistPercent()" [showValue]="false" />
           }

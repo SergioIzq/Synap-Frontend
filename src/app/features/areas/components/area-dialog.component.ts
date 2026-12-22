@@ -31,9 +31,9 @@ export type AreaDialogRequest =
   imports: [ButtonModule, DialogModule, InputTextModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input[pInputText] { width: 100%; }
-    .hint { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--p-text-muted-color); }
+    .hint { margin: 0.25rem 0 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .swatches, .icons { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
@@ -60,9 +60,9 @@ export type AreaDialogRequest =
 
     .levels { display: flex; flex-direction: column; gap: 0.4rem; }
     .level { display: flex; align-items: center; gap: 0.4rem; }
-    .level .n { width: 1.4rem; font-size: 0.75rem; color: var(--p-text-muted-color); text-align: right; flex-shrink: 0; }
+    .level .n { width: 1.4rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); text-align: right; flex-shrink: 0; }
 
-    .error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `
@@ -111,7 +111,7 @@ export type AreaDialogRequest =
             <button type="button" class="swatch none" [class.active]="!color()" (click)="color.set(null)" [attr.aria-checked]="!color()" role="radio" [attr.aria-label]="isRoot() ? 'Sin color' : 'Heredar el color'" [title]="isRoot() ? 'Sin color' : 'Heredar el color'"><span></span></button>
             @for (c of colors; track c.key) {
               <button type="button" class="swatch" [class.active]="color() === c.key" (click)="color.set(c.key)" role="radio" [attr.aria-checked]="color() === c.key" [attr.aria-label]="c.label" [title]="c.label">
-                <span [style.background]="c.hex"></span>
+                <span [style.background]="'light-dark(' + c.light + ', ' + c.dark + ')'"></span>
               </button>
             }
           </div>

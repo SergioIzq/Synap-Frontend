@@ -96,7 +96,7 @@ const ICONS: Record<string, string> = {
 
     .snackbar--leaving { animation: snackbar-out 0.18s ease-in forwards; }
 
-    .snackbar__icon { font-size: 1.15rem; flex-shrink: 0; }
+    .snackbar__icon { font-size: var(--synap-text-lg); flex-shrink: 0; }
     .snackbar--success .snackbar__icon { color: #4ade80; }
     .snackbar--info .snackbar__icon { color: #60a5fa; }
     .snackbar--warn .snackbar__icon { color: #fbbf24; }
@@ -108,11 +108,11 @@ const ICONS: Record<string, string> = {
       display: flex;
       flex-direction: column;
       gap: 0.1rem;
-      font-size: 0.9rem;
+      font-size: var(--synap-text-sm);
       line-height: 1.3;
     }
 
-    .snackbar__title { font-weight: 600; font-size: 0.8rem; opacity: 0.75; }
+    .snackbar__title { font-weight: 600; font-size: var(--synap-text-xs); opacity: 0.75; }
 
     .snackbar__detail {
       display: -webkit-box;
@@ -131,7 +131,7 @@ const ICONS: Record<string, string> = {
       color: #a5b4fc;
       font: inherit;
       font-weight: 700;
-      font-size: 0.8rem;
+      font-size: var(--synap-text-xs);
       text-transform: uppercase;
       letter-spacing: 0.02em;
       cursor: pointer;

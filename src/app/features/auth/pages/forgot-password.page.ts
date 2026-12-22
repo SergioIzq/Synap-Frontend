@@ -31,7 +31,7 @@ import { apiErrorMessage } from '../../../core/utils/http-errors';
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .intro { margin: 0 0 1.25rem; color: var(--p-text-muted-color); font-size: 0.925rem; line-height: 1.5; }
+    .intro { margin: 0 0 1.25rem; color: var(--p-text-muted-color); font-size: var(--synap-text-sm); line-height: 1.5; }
 
     .field {
       display: flex;
@@ -39,11 +39,11 @@ import { apiErrorMessage } from '../../../core/utils/http-errors';
       gap: 0.4rem;
       margin-bottom: 1.25rem;
 
-      label { font-size: 0.9rem; font-weight: 500; }
+      label { font-size: var(--synap-text-sm); font-weight: 500; }
       input { width: 100%; }
     }
 
-    .footer-link { margin-top: 1rem; text-align: center; font-size: 0.9rem; color: var(--p-text-muted-color); }
+    .footer-link { margin-top: 1rem; text-align: center; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
   `],
   template: `
     <p-card header="Recuperar contraseña">

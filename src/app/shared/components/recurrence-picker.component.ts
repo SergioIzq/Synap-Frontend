@@ -18,7 +18,7 @@ import { RecurrenceKind, WEEKDAYS, recurrenceFor, recurrenceKind } from '../../c
   imports: [FormsModule, SelectModule],
   styles: [`
     :host { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-    .hint { font-size: 0.72rem; color: var(--p-text-muted-color); }
+    .hint { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
   `],
   template: `
     <p-select

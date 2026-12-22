@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
-import { AreaOption, areaHex, areaIconClass } from '../../../core/models';
+import { AreaOption, areaTone, areaIconClass } from '../../../core/models';
 
 /**
  * Selector de un elemento con búsqueda por nombre o ruta (specs/knowledge-vault «Elegir el elemento
@@ -18,10 +18,10 @@ import { AreaOption, areaHex, areaIconClass } from '../../../core/models';
     :host ::ng-deep .p-select { width: 100%; }
 
     .option { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-    .option i { flex-shrink: 0; font-size: 0.85rem; }
+    .option i { flex-shrink: 0; font-size: var(--synap-text-sm); }
     .text { display: flex; flex-direction: column; min-width: 0; }
     .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .path { font-size: 0.72rem; color: var(--p-text-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .path { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   `],
   template: `
     <p-select
@@ -78,6 +78,6 @@ export class AreaPickerComponent {
   }
 
   protected color(option: AreaOption): string | null {
-    return areaHex(option.color);
+    return areaTone(option.color);
   }
 }

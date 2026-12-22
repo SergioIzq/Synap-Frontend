@@ -20,24 +20,24 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
       margin-top: 1.25rem;
       padding: 1rem 1.15rem;
       border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-border-radius-lg, 10px);
+      border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
-    h3 { margin: 0 0 0.6rem; font-size: 0.95rem; }
+    h2 { margin: 0 0 0.6rem; font-size: var(--synap-text-sm); }
     ul { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-    li { display: flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; }
+    li { display: flex; align-items: center; gap: 0.25rem; font-size: var(--synap-text-sm); }
     li.past .body { opacity: 0.6; }
     .body { flex: 1; min-width: 0; }
     .when { margin: 0; }
     .when::first-letter { text-transform: uppercase; }
-    .meta { display: block; margin-top: 0.1rem; font-size: 0.75rem; color: var(--p-text-muted-color); overflow-wrap: anywhere; }
+    .meta { display: block; margin-top: 0.1rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); overflow-wrap: anywhere; }
     .dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; }
-    .muted { margin: 0 0 0.75rem; font-size: 0.8rem; color: var(--p-text-muted-color); }
+    .muted { margin: 0 0 0.75rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .muted:last-child { margin-bottom: 0; }
   `],
   template: `
     <section>
-      <h3>Tiempo reservado</h3>
+      <h2>Tiempo reservado</h2>
 
       @if (blocks().length > 0) {
         <ul>

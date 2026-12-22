@@ -35,13 +35,13 @@ interface TaskOption {
   imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, MultiSelectModule, SelectButtonModule, TextareaModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label, .label { display: block; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--p-text-muted-color); }
+    label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input, textarea { width: 100%; min-width: 0; }
     textarea { resize: vertical; }
     .values { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.6rem; }
     :host ::ng-deep .p-multiselect { width: 100%; }
-    .hint { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--p-text-muted-color); }
-    .error { margin: 0; font-size: 0.8rem; color: var(--p-red-500, #ef4444); }
+    .hint { margin: 0.3rem 0 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
+    .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
   template: `

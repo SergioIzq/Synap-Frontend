@@ -31,10 +31,10 @@ const DAYS = [
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule, MessageModule, SelectModule, SkeletonModule, ToggleSwitchModule],
   styles: [`
-    .intro { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--p-text-muted-color); }
+    .intro { margin: 0 0 0.75rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
     .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .row + .row { margin-top: 0.9rem; }
-    label { font-size: 0.875rem; }
+    label { font-size: var(--synap-text-sm); }
     .warning { margin-top: 0.9rem; }
   `],
   template: `
