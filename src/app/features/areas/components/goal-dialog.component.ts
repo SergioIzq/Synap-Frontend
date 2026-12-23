@@ -5,18 +5,22 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
 import {
   Goal,
   GoalInput,
   GoalMeasure,
+  KashGoalOption,
   MAX_GOAL_DESCRIPTION,
   MAX_GOAL_TASKS,
   MAX_GOAL_TITLE,
   MAX_GOAL_UNIT,
+  formatGoalValue,
 } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
+import { GoalService } from '../../../core/services/api/goal.service';
 import { AreaGoalsStore } from '../store/area-goals.store';
 
 interface TaskOption {
@@ -32,14 +36,14 @@ interface TaskOption {
   selector: 'app-goal-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, MultiSelectModule, SelectButtonModule, TextareaModule],
+  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, MultiSelectModule, SelectButtonModule, SelectModule, TextareaModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
     label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     input, textarea { width: 100%; min-width: 0; }
     textarea { resize: vertical; }
     .values { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.6rem; }
-    :host ::ng-deep .p-multiselect { width: 100%; }
+    :host ::ng-deep .p-multiselect, :host ::ng-deep .p-select { width: 100%; }
     .hint { margin: 0.3rem 0 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .error { margin: 0; font-size: var(--synap-text-xs); color: var(--synap-overdue); }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
@@ -79,7 +83,7 @@ interface TaskOption {
               name="measure"
               [options]="measures"
               [ngModel]="measure()"
-              (ngModelChange)="measure.set($event)"
+              (ngModelChange)="changeMeasure($event)"
               optionLabel="label"
               optionValue="value"
               [allowEmpty]="false"
@@ -89,6 +93,33 @@ interface TaskOption {
         }
 
         @if (measure() === 'value') {
+          @if (editing()?.kashGoalId) {
+            <p class="hint">El valor y la meta vienen de Kash. Para cambiarlos, hazlo allí o desvincula el objetivo.</p>
+          } @else if (kashGoals().length > 0) {
+            <div>
+              <label for="goal-kash">Ahorro de Kash (opcional)</label>
+              <p-select
+                inputId="goal-kash"
+                name="kash"
+                [options]="kashGoals()"
+                [ngModel]="kashGoal()"
+                (ngModelChange)="chooseKash($event)"
+                optionLabel="name"
+                placeholder="Sin vincular"
+                [showClear]="true"
+                [panelStyle]="{ 'max-width': 'min(440px, calc(100vw - 2.4rem))' }"
+                appendTo="body"
+              />
+              @if (kashGoal(); as chosen) {
+                <p class="hint">{{ format(chosen.saved, null) }} de {{ format(chosen.target, '€') }}. El valor y la meta se actualizarán desde Kash.</p>
+              }
+            </div>
+          } @else if (kashHint(); as hint) {
+            <p class="hint">{{ hint }}</p>
+          }
+        }
+
+        @if (measure() === 'value' && !fromKash()) {
           <div class="values">
             <div>
               <label for="goal-start">Valor inicial</label>
@@ -104,7 +135,7 @@ interface TaskOption {
                 [attr.maxlength]="maxUnit" placeholder="€, kg…" autocomplete="off" />
             </div>
           </div>
-        } @else {
+        } @else if (measure() === 'tasks') {
           <div>
             <label for="goal-tasks">Tareas vinculadas</label>
             <p-multiselect
@@ -146,6 +177,7 @@ interface TaskOption {
 export class GoalDialogComponent {
   private readonly store = inject(AreaGoalsStore);
   private readonly areaService = inject(AreaService);
+  private readonly goalService = inject(GoalService);
 
   protected readonly visible = signal(false);
   protected readonly editing = signal<Goal | null>(null);
@@ -160,12 +192,19 @@ export class GoalDialogComponent {
   protected readonly taskIds = signal<string[]>([]);
   protected readonly options = signal<TaskOption[]>([]);
   protected readonly loadingTasks = signal(false);
+  protected readonly kashGoals = signal<KashGoalOption[]>([]);
+  protected readonly kashGoal = signal<KashGoalOption | null>(null);
+  /** Por qué no hay ahorros que elegir, solo con Kash conectado. */
+  protected readonly kashHint = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  /** El valor, la meta y la unidad los pone Kash. */
+  protected readonly fromKash = computed(() => this.kashGoal() !== null || !!this.editing()?.kashGoalId);
   protected readonly valid = computed(
-    () => this.title().trim().length > 0 && (this.measure() === 'tasks' || this.target().trim().length > 0),
+    () => this.title().trim().length > 0 && (this.measure() === 'tasks' || this.fromKash() || this.target().trim().length > 0),
   );
+  protected readonly format = formatGoalValue;
 
   protected readonly measures: { label: string; value: GoalMeasure }[] = [
     { label: 'Por tareas', value: 'tasks' },
@@ -175,6 +214,8 @@ export class GoalDialogComponent {
   protected readonly maxDescription = MAX_GOAL_DESCRIPTION;
   protected readonly maxUnit = MAX_GOAL_UNIT;
   protected readonly maxTasks = MAX_GOAL_TASKS;
+
+  private opens = 0;
 
   /** Abre el diálogo vacío o con los datos del objetivo a editar. */
   open(areaId: string, goal: Goal | null = null): void {
@@ -187,9 +228,47 @@ export class GoalDialogComponent {
     this.target.set(goal?.targetValue?.toString() ?? '');
     this.unit.set(goal?.unit ?? '');
     this.taskIds.set(goal?.tasks.map((t) => t.id) ?? []);
+    this.kashGoals.set([]);
+    this.kashGoal.set(null);
+    this.kashHint.set(null);
     this.error.set(null);
     this.visible.set(true);
+    this.opens++;
     if (this.measure() === 'tasks') void this.loadTasks(areaId, goal);
+    // Uno vinculado ya tiene su ahorro y uno conseguido no se puede vincular.
+    else if (!goal?.kashGoalId && !goal?.achievedAt) void this.loadKash();
+  }
+
+  protected changeMeasure(measure: GoalMeasure): void {
+    this.measure.set(measure);
+    if (measure === 'tasks') this.chooseKash(null);
+    else if (this.kashGoals().length === 0) void this.loadKash();
+  }
+
+  /** Al crear propone el nombre y la fecha del ahorro, sin pisar lo que haya escrito el usuario. */
+  protected chooseKash(goal: KashGoalOption | null): void {
+    const previous = this.kashGoal();
+    this.kashGoal.set(goal);
+    if (this.editing()) return;
+    if (!this.title().trim() || this.title() === previous?.name) this.title.set(goal?.name ?? '');
+    if (!this.targetDate() || this.targetDate() === previous?.deadline) this.targetDate.set(goal?.deadline ?? '');
+  }
+
+  /** Sin bloquear el formulario: si Kash tarda o falla, se puede poner el valor a mano. */
+  private async loadKash(): Promise<void> {
+    const open = this.opens;
+    let hint: string | null = 'No se ha podido consultar Kash para elegir un ahorro.';
+    try {
+      const { status, goals } = await firstValueFrom(this.goalService.kashGoals());
+      if (open !== this.opens) return;
+      this.kashGoals.set(goals);
+      if (status === 'not_connected') hint = null;
+      if (status === 'needs_reconnect') hint = 'Para elegir un ahorro de Kash, vuelve a conectarlo en Configuración.';
+      if (status === 'ok') hint = 'No tienes objetivos de ahorro en Kash para vincular.';
+    } catch {
+      if (open !== this.opens) return;
+    }
+    this.kashHint.set(hint);
   }
 
   private async loadTasks(areaId: string, goal: Goal | null): Promise<void> {
@@ -218,7 +297,9 @@ export class GoalDialogComponent {
       title: this.title().trim(),
       description: this.description().trim() || null,
       targetDate: this.targetDate() || null,
-      ...(byValue
+      ...(this.fromKash()
+        ? this.kashGoal() && { kashGoalId: this.kashGoal()!.id }
+        : byValue
         ? { startValue: Number(this.start() || 0), targetValue: Number(this.target()), unit: this.unit().trim() || null }
         : { taskIds: this.taskIds() }),
     };

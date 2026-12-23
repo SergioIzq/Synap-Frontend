@@ -21,6 +21,7 @@ export class AreaGoalsStore {
   private readonly _error = signal<string | null>(null);
   /** Id del objetivo con una petición en curso. */
   private readonly _busy = signal<string | null>(null);
+  private readonly _missingInKash = signal<ReadonlySet<string>>(new Set());
   private loads = 0;
 
   readonly open = computed(() => this._goals().filter((g) => !g.achievedAt));
@@ -28,11 +29,32 @@ export class AreaGoalsStore {
   readonly loaded = this._loaded.asReadonly();
   readonly error = this._error.asReadonly();
   readonly busy = this._busy.asReadonly();
+  /** Los objetivos cuyo ahorro ya no existe en Kash, según la última actualización que salió bien. */
+  readonly missingInKash = this._missingInKash.asReadonly();
 
+  /** Al abrir el elemento: enseña lo guardado y después trae de Kash los vinculados. */
   async load(areaId: string): Promise<void> {
+    await this.read(areaId);
+    if (this._areaId() === areaId && this.open().some((g) => g.kashGoalId)) await this.syncKash(areaId);
+  }
+
+  /** Sin avisos si falla: la tarjeta dice de cuándo son los datos (objetivos-con-ahorro-kash design.md D3). */
+  private async syncKash(areaId: string): Promise<void> {
+    try {
+      const sync = await firstValueFrom(this.service.syncKash(areaId));
+      if (sync.status !== 'ok' || this._areaId() !== areaId) return;
+      this._missingInKash.set(new Set(sync.missing));
+      await this.read(areaId);
+    } catch {
+      // Se queda el último progreso guardado.
+    }
+  }
+
+  private async read(areaId: string): Promise<void> {
     if (this._areaId() !== areaId) {
       this._areaId.set(areaId);
       this._goals.set([]);
+      this._missingInKash.set(new Set());
       this._loaded.set(false);
     }
     // Solo vale la última lectura: una anterior más lenta traería datos viejos o de otro elemento.
@@ -73,13 +95,17 @@ export class AreaGoalsStore {
     return this.run(id, this.service.setAchieved(id, achieved), 'No se pudo cambiar el objetivo.');
   }
 
+  unlinkKash(id: string): Promise<boolean> {
+    return this.run(id, this.service.unlinkKash(id), 'No se pudo desvincular el objetivo.');
+  }
+
   delete(id: string): Promise<boolean> {
     return this.run(id, this.service.delete(id), 'No se pudo eliminar el objetivo.');
   }
 
   private async reload(): Promise<void> {
     const areaId = this._areaId();
-    if (areaId) await this.load(areaId);
+    if (areaId) await this.read(areaId);
   }
 
   private async save(request: Observable<unknown>, fallback: string): Promise<void> {

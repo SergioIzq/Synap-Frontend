@@ -29,6 +29,7 @@ describe('GoalService', () => {
     expect((await promise)[0]).toEqual({
       id: 'g', title: 'Aprobar', measure: 'tasks', progress: 0, tasksDone: 0, tasksTotal: 0,
       description: null, targetDate: null, startValue: null, currentValue: null, targetValue: null, unit: null, tasks: [], achievedAt: null,
+      kashGoalId: null, kashSyncedAt: null,
     });
   });
 
@@ -60,6 +61,22 @@ describe('GoalService', () => {
       req.flush({});
       await promise;
     }
+  });
+
+  it('lista los ahorros de Kash, los actualiza y desvincula', async () => {
+    const options = firstValueFrom(service.kashGoals());
+    http.expectOne({ method: 'GET', url: `${environment.apiUrl}/goals/kash` }).flush({
+      value: { status: 'ok', goals: [{ id: 'j', name: 'Japón', saved: 750, target: 3000 }] },
+    });
+    expect(await options).toEqual({ status: 'ok', goals: [{ id: 'j', name: 'Japón', saved: 750, target: 3000, deadline: null }] });
+
+    const sync = firstValueFrom(service.syncKash('a'));
+    http.expectOne({ method: 'POST', url: `${areaUrl}/kash-sync` }).flush({ value: { status: 'ok', missing: ['g'] } });
+    expect((await sync).missing).toEqual(['g']);
+
+    const unlinked = firstValueFrom(service.unlinkKash('g'));
+    http.expectOne({ method: 'DELETE', url: `${goalUrl}/kash` }).flush({});
+    await unlinked;
   });
 
   it('formatea los valores en español con su unidad', () => {

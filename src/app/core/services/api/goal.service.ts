@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { ApiResult, Goal, GoalInput, GoalMeasure } from '../../models';
+import { ApiResult, Goal, GoalInput, GoalMeasure, KashGoalOptions, KashGoalsSync } from '../../models';
 
 /** Los objetivos de los elementos (specs/objetivos, objetivos-en-ambitos design.md D4). */
 @Injectable({ providedIn: 'root' })
@@ -35,6 +35,22 @@ export class GoalService {
     return this.http.delete<ApiResult>(`${this.apiUrl}/${id}`).pipe(map(() => undefined));
   }
 
+  /** Los ahorros de Kash que se pueden vincular (objetivos-con-ahorro-kash). */
+  kashGoals(): Observable<KashGoalOptions> {
+    return this.http
+      .get<ApiResult<KashGoalOptions>>(`${this.apiUrl}/kash`)
+      .pipe(map((res) => ({ ...res.value, goals: res.value.goals.map((g) => ({ ...g, deadline: g.deadline ?? null })) })));
+  }
+
+  /** Trae de Kash los valores de los objetivos vinculados del elemento. */
+  syncKash(areaId: string): Observable<KashGoalsSync> {
+    return this.http.post<ApiResult<KashGoalsSync>>(`${this.areaUrl(areaId)}/kash-sync`, null).pipe(map((res) => res.value));
+  }
+
+  unlinkKash(id: string): Observable<void> {
+    return this.http.delete<ApiResult>(`${this.apiUrl}/${id}/kash`).pipe(map(() => undefined));
+  }
+
   private areaUrl(areaId: string): string {
     return `${environment.apiUrl}/areas/${areaId}/goals`;
   }
@@ -52,5 +68,7 @@ function withNulls(goal: Goal): Goal {
     unit: goal.unit ?? null,
     tasks: goal.tasks ?? [],
     achievedAt: goal.achievedAt ?? null,
+    kashGoalId: goal.kashGoalId ?? null,
+    kashSyncedAt: goal.kashSyncedAt ?? null,
   };
 }
