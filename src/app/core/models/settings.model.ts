@@ -78,10 +78,18 @@ export interface WeeklyReviewSettings {
   canBeDelivered: boolean;
 }
 
+/** La conexión con Kash (specs/conexion-kash): del token, solo sus cuatro últimos caracteres. */
+export interface KashSettings {
+  /** False si este despliegue no tiene Kash: entonces no se ofrece. */
+  available: boolean;
+  connection: { tokenLast4: string; connectedAt: string; needsReconnect: boolean; inBriefing: boolean } | null;
+}
+
 export interface UserSettings {
   email: string;
   ai: AiSettings;
   briefing: BriefingSettings;
   calendar?: CalendarSettings;
   weeklyReview?: WeeklyReviewSettings;
+  kash?: KashSettings;
 }
