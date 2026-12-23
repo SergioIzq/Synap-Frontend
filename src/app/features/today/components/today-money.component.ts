@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TodayMoney, formatDueDate } from '../../../core/models';
-
-const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+import { formatEuros } from '../../../core/utils/money';
 
 /**
  * La sección «Dinero» de «Hoy» (specs/vista-hoy): los avisos de Kash, primero lo que puede salir
@@ -72,8 +71,5 @@ export class TodayMoneyComponent {
   readonly money = input.required<TodayMoney>();
 
   protected readonly day = formatDueDate;
-
-  protected euros(amount: number): string {
-    return EUROS.format(amount);
-  }
+  protected readonly euros = formatEuros;
 }
