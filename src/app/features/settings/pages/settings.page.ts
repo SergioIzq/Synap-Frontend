@@ -26,6 +26,7 @@ import { MemorySettingsComponent } from '../components/memory-settings.component
 import { BriefingSettingsComponent } from '../components/briefing-settings.component';
 import { WeeklyReviewSettingsComponent } from '../components/weekly-review-settings.component';
 import { CalendarSettingsComponent } from '../components/calendar-settings.component';
+import { KashSettingsComponent } from '../components/kash-settings.component';
 import { TelegramSettingsComponent } from '../components/telegram-settings.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
@@ -61,6 +62,7 @@ interface ModelOption {
     AiUsageComponent,
     MemorySettingsComponent,
     CalendarSettingsComponent,
+    KashSettingsComponent,
     TelegramSettingsComponent,
     BriefingSettingsComponent,
     WeeklyReviewSettingsComponent,
@@ -341,6 +343,20 @@ interface ModelOption {
           </p>
           <app-calendar-settings />
         </p-card>
+
+        <!-- ─── Kash ─────────────────────────────────────────────────── -->
+        @if (settingsStore.kash()?.available) {
+          <p-card id="kash">
+            <div class="section-header">
+              <i class="pi pi-wallet"></i>
+              <h2>Kash</h2>
+            </div>
+            <p class="section-description">
+              Los avisos de tu dinero en «Hoy»: cuentas que quedarán en negativo, cargos, presupuestos y subidas de precio.
+            </p>
+            <app-kash-settings />
+          </p-card>
+        }
 
         <!-- ─── Telegram ─────────────────────────────────────────────── -->
         <p-card id="telegram">

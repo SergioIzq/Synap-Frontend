@@ -52,6 +52,9 @@ describe('SettingsStore', () => {
       calendar: vi.fn(() => of(NO_CALENDAR)),
       connectCalDavCalendar: vi.fn(() => of(CALDAV_CONNECTED)),
       disconnectCalendar: vi.fn(() => of(NO_CALENDAR)),
+      connectKash: vi.fn(),
+      setKashBriefing: vi.fn(),
+      disconnectKash: vi.fn(),
     };
     TestBed.configureTestingModule({ providers: [{ provide: SettingsService, useValue: service }] });
     store = TestBed.inject(SettingsStore);
