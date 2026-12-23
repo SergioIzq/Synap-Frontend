@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, linkedSignal, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -26,6 +26,7 @@ import { SettingsStore } from '../store/settings.store';
     .field { display: flex; flex-direction: column; gap: 0.3rem; }
     .field label { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .row { display: flex; align-items: center; gap: 0.75rem; }
+    .row.next { margin-top: 1rem; }
     .row label { font-size: var(--synap-text-sm); }
     .hint { margin: 0.4rem 0 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
     .buttons { display: flex; gap: 0.5rem; margin: 0.75rem 0; flex-wrap: wrap; }
@@ -71,6 +72,14 @@ import { SettingsStore } from '../store/settings.store';
         <label for="kash-briefing">Incluir los avisos en el briefing</label>
       </div>
       <p class="hint">Si lo activas, los importes se envían por Telegram con el resto del briefing.</p>
+      <div class="row next">
+        <p-toggleswitch inputId="kash-assistant" [(ngModel)]="inAssistant" [disabled]="store.saving()" (onChange)="setAssistant($event.checked)" />
+        <label for="kash-assistant">Permitir que el asistente consulte mis finanzas</label>
+      </div>
+      <p class="hint">
+        Si lo activas, los totales que consulte se envían a Groq para redactar la respuesta. Esa respuesta se guarda en este
+        dispositivo y se vuelve a enviar con las siguientes preguntas de la conversación.
+      </p>
       <div class="buttons">
         <p-button label="Desconectar" icon="pi pi-times" size="small" severity="danger" [text]="true" [disabled]="store.saving()" (onClick)="confirmDisconnect()" />
       </div>
@@ -93,6 +102,7 @@ export class KashSettingsComponent {
 
   // linkedSignal, como en el briefing: si no se guarda, el interruptor tiene que volver a su sitio.
   protected readonly inBriefing = linkedSignal(() => this.store.kash()?.connection?.inBriefing ?? false);
+  protected readonly inAssistant = linkedSignal(() => this.store.kash()?.connection?.inAssistant ?? false);
 
   protected async connect(): Promise<void> {
     if (this.form.invalid) return;
@@ -104,18 +114,26 @@ export class KashSettingsComponent {
     }
   }
 
-  protected async setBriefing(include: boolean): Promise<void> {
-    this.inBriefing.set(include);
+  protected setBriefing(include: boolean): Promise<void> {
+    return this.toggle(this.inBriefing, include, () => this.store.setKashBriefing(include));
+  }
+
+  protected setAssistant(allow: boolean): Promise<void> {
+    return this.toggle(this.inAssistant, allow, () => this.store.setKashAssistant(allow));
+  }
+
+  private async toggle(setting: WritableSignal<boolean>, on: boolean, save: () => Promise<void>): Promise<void> {
+    setting.set(on);
     this.changeDetector.detectChanges();
-    if (!(await this.run(() => this.store.setKashBriefing(include)))) {
-      this.inBriefing.set(!include);
+    if (!(await this.run(save))) {
+      setting.set(!on);
     }
   }
 
   protected confirmDisconnect(): void {
     this.confirmationService.confirm({
       header: 'Desconectar Kash',
-      message: 'Synap borrará el token y dejará de mostrar tu dinero en «Hoy» y en el briefing. ¿Continuar?',
+      message: 'Synap borrará el token y dejará de usar tu dinero en «Hoy», en el briefing y en el asistente. ¿Continuar?',
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Desconectar',
       rejectLabel: 'Cancelar',

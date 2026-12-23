@@ -54,6 +54,7 @@ describe('SettingsStore', () => {
       disconnectCalendar: vi.fn(() => of(NO_CALENDAR)),
       connectKash: vi.fn(),
       setKashBriefing: vi.fn(),
+      setKashAssistant: vi.fn(),
       disconnectKash: vi.fn(),
     };
     TestBed.configureTestingModule({ providers: [{ provide: SettingsService, useValue: service }] });

@@ -125,6 +125,8 @@ export function actionChip(action: AssistantAction): ActionChip {
       };
     case 'tasksRead':
       return { label: action.text ?? 'Tareas consultadas', icon: 'pi pi-list-check' };
+    case 'financesRead':
+      return { label: action.text ?? 'Finanzas consultadas', icon: 'pi pi-wallet' };
     case 'dayPlanned':
       return {
         label: action.text ?? 'Plan propuesto',
