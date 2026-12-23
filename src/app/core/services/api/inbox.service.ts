@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { ApiResult, InboxKind, InboxView, ReviewView } from '../../models';
+import { ApiResult, InboxKind, InboxView, ReviewMoney, ReviewView } from '../../models';
 
 /**
  * La bandeja (/api/inbox) y la revisión semanal (/api/review) - specs/bandeja y
@@ -40,6 +40,11 @@ export class InboxService {
 
   review(): Observable<ReviewView> {
     return this.http.get<ApiResult<ReviewView>>(this.reviewUrl).pipe(map((res) => res.value));
+  }
+
+  /** El paso «Dinero»: aparte, porque espera a Kash. */
+  reviewMoney(): Observable<ReviewMoney> {
+    return this.http.get<ApiResult<ReviewMoney>>(`${this.reviewUrl}/money`).pipe(map((res) => res.value));
   }
 
   /** Devuelve el momento registrado como última revisión. */
