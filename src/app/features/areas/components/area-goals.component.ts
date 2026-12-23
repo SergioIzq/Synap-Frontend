@@ -46,6 +46,8 @@ import { GoalDialogComponent } from './goal-dialog.component';
     .percent { font-weight: 700; color: var(--p-text-color); }
     .value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
     .value input { width: 7rem; }
+    .kash span { flex: 1; min-width: 0; }
+    .missing { color: var(--p-text-color); }
     .overdue { color: var(--synap-overdue); font-weight: 600; }
     :host ::ng-deep .p-progressbar { height: 0.4rem; }
 
@@ -116,7 +118,7 @@ import { GoalDialogComponent } from './goal-dialog.component';
       <div class="info">
         @if (goal.measure === 'tasks') {
           <span>{{ goal.tasksTotal === 0 ? 'Sin tareas vinculadas' : goal.tasksDone + ' de ' + goal.tasksTotal + (goal.tasksTotal === 1 ? ' tarea' : ' tareas') }}</span>
-        } @else if (goal.achievedAt) {
+        } @else if (goal.achievedAt || goal.kashGoalId) {
           <span>{{ format(goal.currentValue, null) }} de {{ format(goal.targetValue, goal.unit) }}</span>
         } @else {
           <span class="value">
@@ -135,6 +137,17 @@ import { GoalDialogComponent } from './goal-dialog.component';
         }
         <span class="percent">{{ goal.progress }} %</span>
       </div>
+
+      @if (goal.kashGoalId) {
+        <div class="info kash">
+          @if (store.missingInKash().has(goal.id)) {
+            <span class="missing"><i class="pi pi-exclamation-triangle" style="font-size: var(--synap-text-xs)" aria-hidden="true"></i> Este ahorro ya no existe en Kash. Se conserva el último valor.</span>
+          } @else {
+            <span><i class="pi pi-link" style="font-size: var(--synap-text-xs)" aria-hidden="true"></i> De Kash · actualizado el {{ syncedOn(goal) }}</span>
+          }
+          <p-button label="Desvincular" size="small" severity="secondary" [text]="true" [ariaLabel]="'Desvincular ' + goal.title + ' de Kash'" [loading]="store.busy() === goal.id" (onClick)="store.unlinkKash(goal.id)" />
+        </div>
+      }
 
       <div class="info">
         @if (goal.achievedAt) {
@@ -221,6 +234,11 @@ export class AreaGoalsComponent {
 
   protected due(goal: Goal): string {
     return formatDueDate(goal.targetDate!);
+  }
+
+  /** «23 dic, 13:05», en la hora del dispositivo. */
+  protected syncedOn(goal: Goal): string {
+    return new Date(goal.kashSyncedAt!).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
   protected achievedOn(goal: Goal): string {

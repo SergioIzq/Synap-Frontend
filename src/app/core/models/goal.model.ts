@@ -34,6 +34,32 @@ export interface Goal {
   tasksTotal: number;
   tasks: GoalTask[];
   achievedAt: string | null;
+  /** El ahorro de Kash del que vienen el valor y la meta; null si no está vinculado. */
+  kashGoalId: string | null;
+  kashSyncedAt: string | null;
+}
+
+/** Un objetivo de ahorro de Kash que se puede vincular. */
+export interface KashGoalOption {
+  id: string;
+  name: string;
+  saved: number;
+  target: number;
+  /** Día «yyyy-MM-dd». */
+  deadline: string | null;
+}
+
+export type KashGoalsStatus = 'ok' | 'not_connected' | 'needs_reconnect' | 'unavailable';
+
+export interface KashGoalOptions {
+  status: KashGoalsStatus;
+  goals: KashGoalOption[];
+}
+
+/** `missing`: los objetivos cuyo ahorro ya no existe en Kash. */
+export interface KashGoalsSync {
+  status: KashGoalsStatus;
+  missing: string[];
 }
 
 export interface GoalInput {
@@ -45,6 +71,8 @@ export interface GoalInput {
   unit?: string | null;
   /** El conjunto entero de tareas vinculadas; sin él, no cambian. */
   taskIds?: string[];
+  /** Vincula a ese ahorro de Kash, que pone el valor, la meta y la unidad; sin él, el vínculo no cambia. */
+  kashGoalId?: string;
 }
 
 /** «15.000 €»: con los decimales que tenga, hasta 2. */

@@ -13,7 +13,7 @@ import { AreaGoalsComponent } from './area-goals.component';
 
 const goal = (id: string, extra: Partial<Goal> = {}): Goal => ({
   id, title: id, description: null, targetDate: null, measure: 'tasks', startValue: null, currentValue: null, targetValue: null,
-  unit: null, progress: 0, tasksDone: 0, tasksTotal: 0, tasks: [], achievedAt: null, ...extra,
+  unit: null, progress: 0, tasksDone: 0, tasksTotal: 0, tasks: [], achievedAt: null, kashGoalId: null, kashSyncedAt: null, ...extra,
 });
 
 const savings = goal('Ahorrar', { measure: 'value', startValue: 0, currentValue: 750, targetValue: 3000, unit: '€', progress: 25 });
@@ -24,7 +24,7 @@ describe('AreaGoalsComponent', () => {
   let fixture: ComponentFixture<AreaGoalsComponent>;
   let el: HTMLElement;
   let goals: Goal[];
-  let service: Record<'list' | 'create' | 'update' | 'setValue' | 'setAchieved' | 'delete', ReturnType<typeof vi.fn>>;
+  let service: Record<'list' | 'create' | 'update' | 'setValue' | 'setAchieved' | 'delete' | 'syncKash' | 'unlinkKash' | 'kashGoals', ReturnType<typeof vi.fn>>;
   let confirmation: { confirm: ReturnType<typeof vi.fn> };
   const savedChanges = signal(0);
 
@@ -74,6 +74,9 @@ describe('AreaGoalsComponent', () => {
       setValue: vi.fn(() => of(undefined)),
       setAchieved: vi.fn(() => of(undefined)),
       delete: vi.fn(() => of(undefined)),
+      syncKash: vi.fn(() => of({ status: 'ok', missing: [] })),
+      unlinkKash: vi.fn(() => of(undefined)),
+      kashGoals: vi.fn(() => of({ status: 'not_connected', goals: [] })),
     };
     confirmation = { confirm: vi.fn() };
     TestBed.configureTestingModule({
@@ -224,5 +227,93 @@ describe('AreaGoalsComponent', () => {
 
     await submit();
     expect(service.update).toHaveBeenCalledWith('Lanzar', { title: 'Lanzar', description: null, targetDate: null, taskIds: ['t9'] });
+  });
+
+  // ---- objetivos-con-ahorro-kash 2.1 y 2.2 ----
+
+  const japan = { id: 'japon', name: 'Japón', saved: 750, target: 3000, deadline: '2027-04-01' };
+  const linked = { ...savings, kashGoalId: 'japon', kashSyncedAt: '2026-12-23T12:05:00Z' };
+
+  async function newByValue(): Promise<void> {
+    button('Nuevo objetivo').click();
+    await settle();
+    measureOption('Por un valor').click();
+    await settle();
+  }
+
+  async function chooseJapan(): Promise<void> {
+    document.querySelector<HTMLElement>('.p-dialog .p-select')!.click();
+    await settle();
+    document.querySelector<HTMLElement>('.p-select-option')!.click();
+    await settle();
+  }
+
+  it('crea desde un ahorro de Kash proponiendo su nombre y su fecha, sin pedir la meta', async () => {
+    await render([]);
+    service.kashGoals.mockReturnValue(of({ status: 'ok', goals: [japan] }));
+    await newByValue();
+    await chooseJapan();
+
+    expect(document.querySelector<HTMLInputElement>('#goal-title')!.value).toBe('Japón');
+    expect(document.querySelector<HTMLInputElement>('#goal-date')!.value).toBe('2027-04-01');
+    expect(document.querySelector('#goal-target')).toBeNull();
+    expect(document.querySelector('.p-dialog')!.textContent).toContain('750 de 3000 €');
+
+    await type('#goal-title', 'Viaje a Japón');
+    await submit();
+    expect(service.create).toHaveBeenCalledWith('acme', 'value', {
+      title: 'Viaje a Japón', description: null, targetDate: '2027-04-01', kashGoalId: 'japon',
+    });
+  }, 15_000); // Pinta el diálogo y el desplegable enteros: con la máquina cargada pasa de 5 s.
+
+  it('al vincular uno que ya existe conserva su título', async () => {
+    await render([savings]);
+    service.kashGoals.mockReturnValue(of({ status: 'ok', goals: [japan] }));
+    byLabel('Editar Ahorrar').click();
+    await settle();
+    await chooseJapan();
+    await submit();
+
+    expect(service.update).toHaveBeenCalledWith('Ahorrar', { title: 'Ahorrar', description: null, targetDate: null, kashGoalId: 'japon' });
+  });
+
+  it('sin Kash el formulario es el de siempre, y si falla lo dice y deja seguir', async () => {
+    await render([]);
+    await newByValue();
+    expect(document.querySelector('.p-dialog')!.textContent).not.toContain('Kash');
+    expect(document.querySelector('#goal-target')).toBeTruthy();
+    button('Cancelar').click();
+    await settle();
+
+    service.kashGoals.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await newByValue();
+    expect(document.querySelector('.p-dialog')!.textContent).toContain('No se ha podido consultar Kash');
+    expect(document.querySelector('#goal-target')).toBeTruthy();
+  });
+
+  it('la tarjeta vinculada dice de dónde viene, no deja cambiar el valor y se puede desvincular', async () => {
+    await render([linked]);
+    expect(el.querySelector('.goal')!.textContent).toContain('De Kash · actualizado el 23 dic');
+    expect(el.querySelector('input[type="number"]')).toBeNull();
+
+    byLabel('Editar Ahorrar').click();
+    await settle();
+    expect(document.querySelector('#goal-target')).toBeNull();
+    expect(service.kashGoals).not.toHaveBeenCalled();
+    await submit();
+    expect(service.update).toHaveBeenCalledWith('Ahorrar', { title: 'Ahorrar', description: null, targetDate: null });
+
+    goals = [savings];
+    byLabel('Desvincular Ahorrar de Kash').click();
+    await settle();
+    expect(service.unlinkKash).toHaveBeenCalledWith('Ahorrar');
+    expect(el.querySelector('input[type="number"]')).toBeTruthy();
+  });
+
+  it('si el ahorro ya no está en Kash, lo dice y conserva el valor', async () => {
+    service.syncKash.mockReturnValue(of({ status: 'ok', missing: ['Ahorrar'] }));
+    await render([linked]);
+    expect(el.querySelector('.goal')!.textContent).toContain('Este ahorro ya no existe en Kash');
+    expect(el.querySelector('.goal')!.textContent).toContain('25 %');
   });
 });
