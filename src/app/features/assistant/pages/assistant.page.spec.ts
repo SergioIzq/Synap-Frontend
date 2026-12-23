@@ -143,6 +143,13 @@ describe('action chips', () => {
     expect(chip.link).toBeUndefined();
   });
 
+  it('muestra la consulta de finanzas sin enlace', () => {
+    const chip = actionChip({ type: 'financesRead', text: 'Finanzas consultadas: Restaurantes, noviembre' });
+
+    expect(chip.label).toBe('Finanzas consultadas: Restaurantes, noviembre');
+    expect(chip.link).toBeUndefined();
+  });
+
   it('enlaza el plan a «Planificar» en su día y ámbito, y dice «todos» si no se limitó', () => {
     const text = 'Plan propuesto: miércoles 23 de diciembre';
     const chip = actionChip({ type: 'dayPlanned', text, day: '2026-12-23', areaId: 'montrel' });

@@ -222,6 +222,7 @@ describe('AssistantStore', () => {
       { type: 'noteCreated' as const, noteId: 'n9', title: 'Renovar SSL', tags: ['infra'] },
       { type: 'taskCreated' as const, taskId: 't1', title: 'Demo' },
       { type: 'dayPlanned' as const, text: 'Plan propuesto: miércoles 23 de diciembre', day: '2026-12-23', areaId: 'a1' },
+      { type: 'financesRead' as const, text: 'Finanzas consultadas: situación general' },
     ];
     ask.mockReturnValue(of({ ...answer('ok', 'Apuntado.'), actions }));
 

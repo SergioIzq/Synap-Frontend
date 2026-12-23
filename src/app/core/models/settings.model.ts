@@ -82,7 +82,7 @@ export interface WeeklyReviewSettings {
 export interface KashSettings {
   /** False si este despliegue no tiene Kash: entonces no se ofrece. */
   available: boolean;
-  connection: { tokenLast4: string; connectedAt: string; needsReconnect: boolean; inBriefing: boolean } | null;
+  connection: { tokenLast4: string; connectedAt: string; needsReconnect: boolean; inBriefing: boolean; inAssistant: boolean } | null;
 }
 
 export interface UserSettings {

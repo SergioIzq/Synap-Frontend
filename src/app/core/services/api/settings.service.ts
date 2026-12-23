@@ -89,6 +89,12 @@ export class SettingsService {
       .pipe(map((res) => normalizeKash(res.value)));
   }
 
+  setKashAssistant(allow: boolean): Observable<KashSettings> {
+    return this.http
+      .put<ApiResult<KashSettings>>(`${this.apiUrl}/kash/assistant`, { allow })
+      .pipe(map((res) => normalizeKash(res.value)));
+  }
+
   disconnectKash(): Observable<KashSettings> {
     return this.http.delete<ApiResult<KashSettings>>(`${this.apiUrl}/kash`).pipe(map((res) => normalizeKash(res.value)));
   }
@@ -120,9 +126,13 @@ export class SettingsService {
   }
 }
 
-/** Una API sin el bloque «kash» se lee como que no se ofrece; la API omite `connection` si no hay. */
+/** Una API sin el bloque «kash» se lee como que no se ofrece; la API omite `connection` si no hay, y una anterior al permiso del asistente no lo manda. */
 function normalizeKash(kash: KashSettings | undefined): KashSettings {
-  return { available: kash?.available ?? false, connection: kash?.connection ?? null };
+  const connection = kash?.connection;
+  return {
+    available: kash?.available ?? false,
+    connection: connection ? { ...connection, inAssistant: connection.inAssistant ?? false } : null,
+  };
 }
 
 /** A client ahead of its API gets no briefing block at all; that reads as "off", not a crash. */
