@@ -76,3 +76,25 @@ export interface ReviewView {
   upcoming: ReviewStep<TaskSummary>;
   notes: ReviewStep<ReviewNote>;
 }
+
+/** GET /api/review/money (specs/revision-semanal «Paso Dinero de la revisión»). */
+export interface ReviewMoney {
+  status: 'not_connected' | 'needs_reconnect' | 'unavailable' | 'ok';
+  /** Solo con «ok». */
+  week?: {
+    /** Lo gastado en los últimos 7 días, hoy incluido, y en los 7 anteriores. */
+    lastDays: number;
+    previousDays: number;
+    changes: { category: string; current: number; previous: number }[];
+    monthSpent: number;
+    monthUsual: number;
+    accounts: { name: string; firstNegativeOn: string; lowestBalance: number }[];
+    budgets: { category: string; spent: number; limit: number }[];
+    risingCategories: { category: string; spent: number; usual: number }[];
+    priceIncreases: { concept: string; previousAmount: number; newAmount: number }[];
+    charges: { concept: string; amount: number; day: string }[];
+    /** Los puntos por revisar: ni los cargos ni las comparaciones cuentan. */
+    points: number;
+  };
+  webUrl?: string;
+}

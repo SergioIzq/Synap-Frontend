@@ -17,8 +17,9 @@ import {
 } from '../../../core/models';
 import { formatDateTime } from '../../../core/utils/dates';
 import { InboxListComponent } from '../components/inbox-list.component';
+import { ReviewMoneyComponent } from '../components/review-money.component';
 import { InboxStore } from '../store/inbox.store';
-import { REVIEW_STEPS, ReviewStepKey, ReviewStore } from '../store/review.store';
+import { ReviewStepKey, ReviewStore } from '../store/review.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 const STEP_TITLES: Record<ReviewStepKey, string> = {
@@ -26,6 +27,7 @@ const STEP_TITLES: Record<ReviewStepKey, string> = {
   overdue: 'Tareas vencidas',
   upcoming: 'Próximos 7 días',
   notes: 'Notas en curso o en pausa',
+  money: 'Dinero',
 };
 
 const STEP_HINTS: Record<ReviewStepKey, string> = {
@@ -33,18 +35,19 @@ const STEP_HINTS: Record<ReviewStepKey, string> = {
   overdue: 'Complétalas o pásalas a mañana.',
   upcoming: 'Lo que vence esta semana, por si hay que adelantar algo.',
   notes: '¿Siguen en marcha? Ajusta su estado.',
+  money: 'Qué ha cambiado esta semana y qué viene. El detalle está en Kash.',
 };
 
 /**
  * La página «Revisión semanal» (specs/revision-semanal «[FRONT] Página Revisión semanal»): los
- * cuatro pasos uno a uno, con avance y retroceso, y «Revisión completada» al final, que la
+ * pasos uno a uno (el quinto, «Dinero», solo con Kash conectado), con avance y retroceso, y «Revisión completada» al final, que la
  * registra y lleva a «Hoy».
  */
 @Component({
   selector: 'app-review-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, ButtonModule, FormsModule, InboxListComponent, MessageModule, RouterLink, SelectModule, SkeletonModule],
+  imports: [PageHeaderComponent, ButtonModule, FormsModule, InboxListComponent, MessageModule, ReviewMoneyComponent, RouterLink, SelectModule, SkeletonModule],
   styles: [`
     .page { display: flex; flex-direction: column; gap: 1rem; }
 
@@ -95,15 +98,15 @@ const STEP_HINTS: Record<ReviewStepKey, string> = {
         <p-skeleton height="3rem" />
       } @else if (store.view(); as view) {
         <ol class="steps" aria-label="Pasos">
-          @for (key of steps; track key; let i = $index) {
+          @for (key of store.steps(); track key; let i = $index) {
             <li [class.current]="i === store.step()" [attr.aria-current]="i === store.step() ? 'step' : null">
-              {{ i + 1 }}. {{ titles[key] }} ({{ countOf(key) }})
+              {{ i + 1 }}. {{ label(key) }}
             </li>
           }
         </ol>
 
         <section aria-labelledby="review-step">
-          <h2 id="review-step">{{ titles[current()] }} ({{ countOf(current()) }})</h2>
+          <h2 id="review-step">{{ label(current()) }}</h2>
           <p class="hint">{{ hints[current()] }}</p>
         </section>
 
@@ -196,12 +199,17 @@ const STEP_HINTS: Record<ReviewStepKey, string> = {
               <p class="empty">No tienes notas en curso ni en pausa.</p>
             }
           }
+          @case ('money') {
+            @if (store.money(); as money) {
+              <app-review-money [money]="money" [loading]="store.moneyLoading()" (retry)="store.loadMoney()" />
+            }
+          }
         }
 
         <div class="nav">
           <p-button label="Anterior" icon="pi pi-arrow-left" size="small" severity="secondary" [outlined]="true"
             [disabled]="store.step() === 0" (onClick)="store.previous()" />
-          @if (store.step() < steps.length - 1) {
+          @if (store.step() < store.steps().length - 1) {
             <p-button label="Siguiente" icon="pi pi-arrow-right" iconPos="right" size="small" (onClick)="store.next()" />
           } @else {
             <p-button label="Revisión completada" icon="pi pi-check" size="small" (onClick)="finish()" />
@@ -216,15 +224,13 @@ export class ReviewPage implements OnInit {
   protected readonly inbox = inject(InboxStore);
   private readonly router = inject(Router);
 
-  protected readonly steps = REVIEW_STEPS;
-  protected readonly titles = STEP_TITLES;
   protected readonly hints = STEP_HINTS;
   protected readonly statusOptions = [
     { label: 'Sin estado', value: '' },
     ...NOTE_STATUSES.map((status) => ({ label: NOTE_STATUS_LABELS[status], value: status as NoteStatus | '' })),
   ];
 
-  protected readonly current = computed<ReviewStepKey>(() => REVIEW_STEPS[this.store.step()]);
+  protected readonly current = computed<ReviewStepKey>(() => this.store.steps()[this.store.step()]);
 
   protected readonly lastCompleted = computed(() => {
     const at = this.store.view()?.lastCompletedAt;
@@ -233,14 +239,21 @@ export class ReviewPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.store.reset();
+    // A la vez y sin esperarla: Kash puede tardar.
+    void this.store.loadMoney();
     await this.store.load();
   }
 
   /** El paso de bandeja cuenta lo que queda tras procesar, sin esperar a recargar. */
-  protected countOf(key: ReviewStepKey): number {
-    const view = this.store.view();
-    if (!view) return 0;
-    return key === 'inbox' ? this.inbox.total() : view[key].total;
+  private countOf(key: ReviewStepKey): number | undefined {
+    if (key === 'inbox') return this.inbox.total();
+    // Sin datos de Kash no hay número: un 0 diría que no hay nada por revisar.
+    return key === 'money' ? this.store.money()?.week?.points : (this.store.view()?.[key].total ?? 0);
+  }
+
+  protected label(key: ReviewStepKey): string {
+    const count = this.countOf(key);
+    return count === undefined ? STEP_TITLES[key] : `${STEP_TITLES[key]} (${count})`;
   }
 
   protected more(step: ReviewStep<unknown>): number {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { ReviewStore } from './review.store';
 import { InboxStore } from './inbox.store';
 import { InboxService } from '../../../core/services/api/inbox.service';
@@ -31,6 +32,7 @@ describe('ReviewStore', () => {
   beforeEach(() => {
     service = {
       review: vi.fn(() => of(view())),
+      reviewMoney: vi.fn(() => of({ status: 'not_connected' })),
       completeReview: vi.fn(() => of('2026-12-20T17:00:00')),
     };
     tasks = {
@@ -96,6 +98,33 @@ describe('ReviewStore', () => {
     expect(await store.finish()).toBe(true);
 
     expect(store.view()?.lastCompletedAt).toBe('2026-12-20T17:00:00');
+  });
+
+  /** dinero-en-revision-semanal 2.1. */
+  it('con Kash conectado hay un quinto paso, y sin él no', async () => {
+    await store.loadMoney();
+    expect(store.steps()).toHaveLength(4);
+
+    service['reviewMoney'].mockReturnValue(of({ status: 'ok' }));
+    await store.loadMoney();
+    for (let i = 0; i < 6; i++) store.next();
+    expect(store.steps()[store.step()]).toBe('money');
+
+    // Si al reintentar ya no hay conexión, se vuelve al último paso que queda.
+    service['reviewMoney'].mockReturnValue(of({ status: 'not_connected' }));
+    await store.loadMoney();
+    expect(store.steps()[store.step()]).toBe('notes');
+  });
+
+  it('un fallo deja el paso para reintentar; una API sin él, la revisión de siempre', async () => {
+    service['reviewMoney'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await store.loadMoney();
+    expect(store.money()?.status).toBe('unavailable');
+    expect(store.steps()).toHaveLength(5);
+
+    service['reviewMoney'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    await store.loadMoney();
+    expect(store.steps()).toHaveLength(4);
   });
 
   it('reset vuelve al primer paso', () => {
