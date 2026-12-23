@@ -27,7 +27,8 @@ export type AssistantActionType =
   | 'journalRead'
   | 'taskCreated'
   | 'tasksRead'
-  | 'dayPlanned';
+  | 'dayPlanned'
+  | 'financesRead';
 
 export interface AssistantAction {
   type: AssistantActionType;

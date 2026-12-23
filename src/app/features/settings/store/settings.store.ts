@@ -142,6 +142,10 @@ export class SettingsStore {
     await this.mutateKash(() => this.settingsService.setKashBriefing(include), 'No se pudo guardar el ajuste.');
   }
 
+  async setKashAssistant(allow: boolean): Promise<void> {
+    await this.mutateKash(() => this.settingsService.setKashAssistant(allow), 'No se pudo guardar el ajuste.');
+  }
+
   async disconnectKash(): Promise<void> {
     await this.mutateKash(() => this.settingsService.disconnectKash(), 'No se pudo desconectar Kash.');
   }
