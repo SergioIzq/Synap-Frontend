@@ -49,6 +49,8 @@ describe('SettingsService', () => {
       briefing,
       // Sin bloque «weeklyReview» se lee como aviso apagado.
       weeklyReview: { enabled: false, day: null, hour: null, canBeDelivered: false },
+      // Y sin bloque «kash», como que no se ofrece.
+      kash: { available: false, connection: null },
     });
   });
 

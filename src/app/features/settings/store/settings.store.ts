@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { SettingsService } from '../../../core/services/api/settings.service';
-import { AiSettings, BriefingSettings, CalendarSettings, LlmModel, UserSettings } from '../../../core/models';
+import { AiSettings, BriefingSettings, CalendarSettings, KashSettings, LlmModel, UserSettings } from '../../../core/models';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
 
 /**
@@ -44,6 +44,7 @@ export class SettingsStore {
   readonly hasGroqKey = computed(() => this._settings()?.ai.hasGroqKey ?? false);
   readonly briefing = computed(() => this._settings()?.briefing ?? null);
   readonly weeklyReview = computed(() => this._settings()?.weeklyReview ?? null);
+  readonly kash = computed(() => this._settings()?.kash ?? null);
 
   async load(): Promise<void> {
     this._loading.set(true);
@@ -126,6 +127,32 @@ export class SettingsStore {
       await firstValueFrom(this.settingsService.sendBriefingNow());
     } catch (err) {
       throw new Error(extractErrorMessage(err, 'No se pudo enviar el briefing.'));
+    } finally {
+      this._saving.set(false);
+    }
+  }
+
+  // ---- Kash (specs/conexion-kash) ----
+
+  async connectKash(token: string): Promise<void> {
+    await this.mutateKash(() => this.settingsService.connectKash(token), 'No se pudo conectar Kash.');
+  }
+
+  async setKashBriefing(include: boolean): Promise<void> {
+    await this.mutateKash(() => this.settingsService.setKashBriefing(include), 'No se pudo guardar el ajuste.');
+  }
+
+  async disconnectKash(): Promise<void> {
+    await this.mutateKash(() => this.settingsService.disconnectKash(), 'No se pudo desconectar Kash.');
+  }
+
+  private async mutateKash(request: () => Observable<KashSettings>, fallback: string): Promise<void> {
+    this._saving.set(true);
+    try {
+      const kash = await firstValueFrom(request());
+      this._settings.update((settings) => (settings ? { ...settings, kash } : settings));
+    } catch (err) {
+      throw new Error(extractErrorMessage(err, fallback));
     } finally {
       this._saving.set(false);
     }

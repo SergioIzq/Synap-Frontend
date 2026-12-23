@@ -74,6 +74,27 @@ export interface TodayView {
   habits?: TodaySection<TodayHabit>;
 }
 
+/** GET /api/today/money: los avisos de Kash (specs/vista-hoy «Sección Dinero en Hoy»). */
+export interface TodayMoney {
+  status: 'not_connected' | 'needs_reconnect' | 'unavailable' | 'ok';
+  /** Solo con «ok». */
+  notices?: {
+    accounts: { name: string; firstNegativeOn: string; lowestBalance: number }[];
+    charges: { concept: string; amount: number; isToday: boolean }[];
+    budgets: { category: string; spent: number; limit: number }[];
+    priceIncreases: { concept: string; previousAmount: number; newAmount: number }[];
+  };
+  webUrl?: string;
+}
+
+/** True si la sección «Dinero» tiene algo que decir: un aviso, o que Kash no se ha podido leer. */
+export function hasMoney(money: TodayMoney | null): money is TodayMoney {
+  if (!money || money.status === 'not_connected') return false;
+  if (money.status !== 'ok') return true;
+  const n = money.notices;
+  return !!n && n.accounts.length + n.charges.length + n.budgets.length + n.priceIncreases.length > 0;
+}
+
 /** El filtro de ámbito de «Hoy»: null es «Todos». */
 export type TodayAreaFilter = string | null;
 

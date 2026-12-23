@@ -8,6 +8,7 @@ import {
   ApiResult,
   BriefingSettings,
   CalendarSettings,
+  KashSettings,
   LlmModel,
   UserSettings,
   WeeklyReviewSettings,
@@ -28,6 +29,7 @@ export class SettingsService {
           ai: normalizeAi(res.value.ai),
           briefing: normalizeBriefing(res.value.briefing),
           weeklyReview: normalizeWeeklyReview(res.value.weeklyReview),
+          kash: normalizeKash(res.value.kash),
         })),
       );
   }
@@ -74,6 +76,23 @@ export class SettingsService {
     return this.http.post<void>(`${this.apiUrl}/briefing/send`, {}).pipe(map(() => undefined));
   }
 
+  // ---- Kash (specs/conexion-kash) ----
+
+  /** El servidor comprueba el token con Kash antes de guardarlo: un error aquí no ha cambiado nada. */
+  connectKash(token: string): Observable<KashSettings> {
+    return this.http.put<ApiResult<KashSettings>>(`${this.apiUrl}/kash`, { token }).pipe(map((res) => normalizeKash(res.value)));
+  }
+
+  setKashBriefing(include: boolean): Observable<KashSettings> {
+    return this.http
+      .put<ApiResult<KashSettings>>(`${this.apiUrl}/kash/briefing`, { include })
+      .pipe(map((res) => normalizeKash(res.value)));
+  }
+
+  disconnectKash(): Observable<KashSettings> {
+    return this.http.delete<ApiResult<KashSettings>>(`${this.apiUrl}/kash`).pipe(map((res) => normalizeKash(res.value)));
+  }
+
   // ---- The calendar (specs/calendar-integration) ----
 
   /**
@@ -99,6 +118,11 @@ export class SettingsService {
   disconnectCalendar(): Observable<CalendarSettings> {
     return this.http.delete<ApiResult<CalendarSettings>>(this.calendarUrl).pipe(map((res) => normalizeCalendar(res.value)));
   }
+}
+
+/** Una API sin el bloque «kash» se lee como que no se ofrece; la API omite `connection` si no hay. */
+function normalizeKash(kash: KashSettings | undefined): KashSettings {
+  return { available: kash?.available ?? false, connection: kash?.connection ?? null };
 }
 
 /** A client ahead of its API gets no briefing block at all; that reads as "off", not a crash. */

@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { TodayService } from '../../../core/services/api/today.service';
 import {
+  TodayMoney,
   TodaySection,
   TodayTask,
   areaTone,
@@ -13,10 +16,12 @@ import {
   describeRecurrence,
   durationLabel,
   formatDueDate,
+  hasMoney,
 } from '../../../core/models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 import { DayThreadComponent } from '../components/day-thread.component';
+import { TodayMoneyComponent } from '../components/today-money.component';
 import { calendarStaleNotice, daySummary, localDay } from '../day-thread';
 import { TodayStore } from '../store/today.store';
 
@@ -35,7 +40,7 @@ interface TaskSectionView {
   selector: 'app-today-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DayThreadComponent, MessageModule, PageHeaderComponent, RouterLink, SkeletonModule],
+  imports: [ButtonModule, DayThreadComponent, MessageModule, PageHeaderComponent, RouterLink, SkeletonModule, TodayMoneyComponent],
   styles: [`
     :host { display: block; container-type: inline-size; }
     .page { display: flex; flex-direction: column; gap: 1.25rem; }
@@ -141,6 +146,7 @@ interface TaskSectionView {
             <i class="pi pi-sun" aria-hidden="true"></i>
             <h2>No hay nada pendiente para hoy</h2>
           </div>
+          @if (visibleMoney(); as money) { <app-today-money [money]="money" /> }
         } @else {
           @if (view.events.total || view.reminders.total) {
             <app-day-thread [view]="view" [now]="now()" />
@@ -189,6 +195,8 @@ interface TaskSectionView {
 
             @if (hasSide()) {
               <div class="side">
+                @if (visibleMoney(); as money) { <app-today-money [money]="money" /> }
+
                 @if (view.habits?.total) {
                   <section aria-labelledby="today-habits">
                     <h2 id="today-habits">Hábitos</h2>
@@ -234,13 +242,32 @@ export class TodayPage implements OnInit {
   /** Avanza cada minuto y al volver a la pestaña, que en segundo plano frena los temporizadores. */
   protected readonly now = signal(new Date());
 
+  private readonly service = inject(TodayService);
+  /** Los avisos de Kash. Viven en la página, no en el store: al salir de «Hoy» no queda copia. */
+  private readonly money = signal<TodayMoney | null>(null);
+  /** El dinero no es de ningún ámbito: con filtro no se enseña, igual que los hábitos. */
+  protected readonly visibleMoney = computed(() => {
+    const money = this.money();
+    return !this.store.area() && hasMoney(money) ? money : null;
+  });
+
   constructor() {
-    onPullToRefresh(() => this.store.load());
+    // Al entrar y al quitar el filtro, también cuando lo quita el store porque el ámbito ya no existe.
+    effect(() => {
+      if (!this.store.area() && !untracked(this.money)) void this.loadMoney();
+    });
+    onPullToRefresh(async () => {
+      void this.loadMoney();
+      await this.store.load();
+    });
     const tick = () => {
       if (document.visibilityState === 'hidden') return;
       const before = this.now();
       this.now.set(new Date());
-      if (localDay(before) !== localDay(this.now())) void this.store.load();
+      if (localDay(before) !== localDay(this.now())) {
+        void this.store.load();
+        void this.loadMoney();
+      }
     };
     const timer = setInterval(tick, 60_000);
     document.addEventListener('visibilitychange', tick);
@@ -264,7 +291,7 @@ export class TodayPage implements OnInit {
 
   protected readonly hasSide = computed(() => {
     const view = this.store.view();
-    return !!view && (!!view.habits?.total || !!view.resurfacedNote);
+    return !!view && (!!view.habits?.total || !!view.resurfacedNote || !!this.visibleMoney());
   });
 
   /** «Martes 22 de diciembre». */
@@ -293,6 +320,16 @@ export class TodayPage implements OnInit {
   async ngOnInit(): Promise<void> {
     // Se pide al entrar: tras cerrar sesión y entrar con otra cuenta, la vista anterior no vale.
     await Promise.all([this.store.load(), this.areas.ensureLoaded()]);
+  }
+
+  /** Sin esperarla ni avisar si falla: que Synap no conteste ya lo dice la vista. */
+  private async loadMoney(): Promise<void> {
+    if (this.store.area()) return;
+    try {
+      this.money.set(await firstValueFrom(this.service.money()));
+    } catch {
+      this.money.set(null);
+    }
   }
 
   protected async setArea(id: string | null): Promise<void> {
