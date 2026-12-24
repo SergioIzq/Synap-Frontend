@@ -50,6 +50,8 @@ describe('PlanPage', () => {
     [...Object.values(service), ...Object.values(blocks), ...Object.values(notifications)].forEach((fn) => fn.mockReset());
     blocks.listBlocks.mockReturnValue(of([]));
     blocks.reserveBlock.mockImplementation((_: string, body: ReserveBlockRequest) => of(reservedBlock(body)));
+    // jsdom no trae matchMedia y el desplegable de PrimeNG lo usa.
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     calendars = signal([planCalendar('trabajo')]);
     confirm = vi.fn();
     TestBed.configureTestingModule({
@@ -96,7 +98,7 @@ describe('PlanPage', () => {
     (TestBed.inject(AreasStore).roots as unknown as ReturnType<typeof signal<unknown[]>>).set([{ id, name: 'Casa' }]);
     await render(dayPlan());
     expect(service.get.mock.calls[0][0]).toMatchObject({ date: tomorrow, areaId: id });
-    expect(el().querySelector('.settings p-select')!.textContent).toContain('Casa');
+    expect(el().querySelector('#plan-area')!.closest('p-select')!.textContent).toContain('Casa');
     expect(el().querySelector('.settings [aria-pressed="true"]')!.textContent).toContain('Mañana');
   });
 
@@ -155,7 +157,10 @@ describe('PlanPage', () => {
     expect(button('Reservar 1 bloque')).toBeDefined();
 
     const from = el().querySelector<HTMLInputElement>('[aria-label="Empiezo a las"]')!;
+    from.dispatchEvent(new Event('focus'));
     from.value = '08:00';
+    from.dispatchEvent(new Event('input'));
+    from.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' }));
     from.dispatchEvent(new Event('blur'));
     await settle();
     (confirm.mock.calls[1][0] as Confirmation).reject!();

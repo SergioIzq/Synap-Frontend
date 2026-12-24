@@ -10,7 +10,7 @@ export interface TimeRange {
   end: Date;
 }
 
-/** La siguiente media hora en punto, como valores de los campos nativos de fecha y hora. */
+/** La siguiente media hora en punto, como valores de los selectores de fecha y hora. */
 export function nextHalfHour(now: Date): { day: string; time: string } {
   const next = new Date(now);
   next.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
@@ -55,11 +55,9 @@ export function rememberCalendar(id: string): void {
   try { localStorage.setItem(LAST_CALENDAR_KEY, id); } catch { /* ignore */ }
 }
 
-/** Los títulos de los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve. */
-export function overlapping(events: CalendarEventDto[], { start, end }: TimeRange, movingId: string | null): string[] {
-  const titles = events
+/** Los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve. */
+export function overlapping(events: CalendarEventDto[], { start, end }: TimeRange, movingId: string | null): CalendarEventDto[] {
+  return events
     .filter((e) => !e.allDay && !(movingId && e.block?.eventId === movingId))
-    .filter((e) => new Date(e.start) < end && new Date(e.end) > start)
-    .map((e) => e.title);
-  return [...new Set(titles)];
+    .filter((e) => new Date(e.start) < end && new Date(e.end) > start);
 }

@@ -181,6 +181,15 @@ export class CalendarStore {
     }
   }
 
+  /** La fecha límite de la tarea de un bloque, que puede no estar entre las del rango visible. */
+  async dueDateOf(taskId: string): Promise<string | null> {
+    try {
+      return (await firstValueFrom(this.taskService.get(taskId))).dueDate;
+    } catch {
+      return null;
+    }
+  }
+
   setShowTasks(show: boolean): void {
     this._showTasks.set(show);
     saveShowTasks(show);

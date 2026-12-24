@@ -3,8 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { Reminder, ReminderInput, WEEKDAYS } from '../../../core/models';
+import { Reminder, ReminderInput, WEEKDAYS, todayIso } from '../../../core/models';
 import { localInputToUtcIso, utcIsoToLocalInput } from '../../../core/utils/dates';
+import { DatePickerComponent } from '../../../shared/components/date-picker.component';
+import { TimePickerComponent } from '../../../shared/components/time-picker.component';
 
 /** The recurrence options offered, in the server's own vocabulary (specs/reminders). */
 interface RecurrenceOption {
@@ -21,12 +23,14 @@ interface RecurrenceOption {
   selector: 'app-reminder-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ButtonModule, FormsModule, InputTextModule, SelectModule],
+  imports: [ButtonModule, DatePickerComponent, FormsModule, InputTextModule, SelectModule, TimePickerComponent],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.6rem; }
 
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .row > * { flex: 1; min-width: 11rem; }
+
+    .row app-time-picker { min-width: 7rem; }
 
     input, p-select { width: 100%; }
 
@@ -57,13 +61,8 @@ interface RecurrenceOption {
       </div>
 
       <div class="row">
-        <input
-          type="datetime-local"
-          pInputText
-          [value]="moment()"
-          (input)="moment.set($any($event.target).value)"
-          aria-label="Fecha y hora"
-        />
+        <app-date-picker [(value)]="day" [min]="today" ariaLabel="Fecha" />
+        <app-time-picker [(value)]="time" ariaLabel="Hora" />
         <p-select
           [options]="recurrenceOptions"
           [ngModel]="recurrence()"
@@ -114,7 +113,10 @@ export class ReminderFormComponent {
   ];
 
   protected readonly text = signal('');
-  protected readonly moment = signal('');
+  protected readonly today = todayIso();
+  protected readonly day = signal('');
+  protected readonly time = signal('');
+  protected readonly moment = computed(() => (this.day() && this.time() ? `${this.day()}T${this.time()}` : ''));
   protected readonly recurrence = signal<string | null>(null);
 
   protected readonly editing = computed(() => this.reminder() !== null);
@@ -137,7 +139,7 @@ export class ReminderFormComponent {
     effect(() => {
       const reminder = this.reminder();
       this.text.set(reminder?.text ?? this.initialText());
-      this.moment.set(reminder ? utcIsoToLocalInput(reminder.dueAt) : defaultMoment());
+      this.setMoment(reminder ? utcIsoToLocalInput(reminder.dueAt) : defaultMoment());
       this.recurrence.set(reminder?.recurrence ?? null);
     });
   }
@@ -158,8 +160,14 @@ export class ReminderFormComponent {
   /** Resets to a blank form after a successful create. */
   reset(): void {
     this.text.set(this.initialText());
-    this.moment.set(defaultMoment());
+    this.setMoment(defaultMoment());
     this.recurrence.set(null);
+  }
+
+  private setMoment(moment: string): void {
+    const [day, time] = moment.split('T');
+    this.day.set(day);
+    this.time.set(time);
   }
 }
 

@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
@@ -11,6 +10,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { PlanHours, TodayEvent, areaTone, durationLabel } from '../../../core/models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { parseApiDate } from '../../../core/utils/dates';
+import { TimePickerComponent } from '../../../shared/components/time-picker.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 import { AreasStore } from '../../areas/store/areas.store';
 import { PlanEntryDialogComponent } from '../components/plan-entry-dialog.component';
@@ -28,8 +28,8 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ButtonModule, FormsModule, InputTextModule, MessageModule, PageHeaderComponent, PlanEntryDialogComponent, RouterLink,
-    SelectButtonModule, SelectModule, SkeletonModule,
+    ButtonModule, FormsModule, MessageModule, PageHeaderComponent, PlanEntryDialogComponent, RouterLink,
+    SelectButtonModule, SelectModule, SkeletonModule, TimePickerComponent,
   ],
   providers: [PlanStore],
   styles: [`
@@ -43,7 +43,7 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
     legend, .label { display: block; padding: 0; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     .range { display: flex; align-items: center; gap: 0.4rem; }
-    .range input[type='time'] { width: 7rem; min-width: 0; }
+    .range app-time-picker { width: 7rem; }
     .check { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
 
     .rows > li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0.2rem 0.9rem; align-items: start; padding: 0.75rem 0; border-top: 1px solid var(--p-content-border-color); }
@@ -92,17 +92,17 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
         <fieldset [disabled]="store.saving()">
           <legend>Horario</legend>
           <div class="range">
-            <input pInputText type="time" aria-label="Empiezo a las" [value]="store.hours().from" (blur)="changeHour('from', $event)" (keydown.enter)="changeHour('from', $event)" />
+            <app-time-picker #from ariaLabel="Empiezo a las" [disabled]="store.saving()" [value]="store.hours().from" (committed)="changeHour('from', from)" />
             <span aria-hidden="true">–</span>
-            <input pInputText type="time" aria-label="Acabo a las" [value]="store.hours().to" (blur)="changeHour('to', $event)" (keydown.enter)="changeHour('to', $event)" />
+            <app-time-picker #to ariaLabel="Acabo a las" [disabled]="store.saving()" [value]="store.hours().to" (committed)="changeHour('to', to)" />
           </div>
         </fieldset>
         <fieldset [disabled]="store.saving()">
           <legend><label class="check"><input type="checkbox" [checked]="store.hours().hasBreak" (change)="toggleBreak($event)" /> Pausa</label></legend>
           <div class="range">
-            <input pInputText type="time" aria-label="La pausa empieza a las" [disabled]="!store.hours().hasBreak" [value]="store.hours().breakFrom" (blur)="changeHour('breakFrom', $event)" (keydown.enter)="changeHour('breakFrom', $event)" />
+            <app-time-picker #breakFrom ariaLabel="La pausa empieza a las" [disabled]="store.saving() || !store.hours().hasBreak" [value]="store.hours().breakFrom" (committed)="changeHour('breakFrom', breakFrom)" />
             <span aria-hidden="true">–</span>
-            <input pInputText type="time" aria-label="La pausa acaba a las" [disabled]="!store.hours().hasBreak" [value]="store.hours().breakTo" (blur)="changeHour('breakTo', $event)" (keydown.enter)="changeHour('breakTo', $event)" />
+            <app-time-picker #breakTo ariaLabel="La pausa acaba a las" [disabled]="store.saving() || !store.hours().hasBreak" [value]="store.hours().breakTo" (committed)="changeHour('breakTo', breakTo)" />
           </div>
         </fieldset>
         <div>
@@ -132,7 +132,7 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
             <p class="muted">{{ text }}</p>
           }
           @if (plan.alreadyReserved > 0) {
-            <p class="muted">{{ plan.alreadyReserved === 1 ? '1 tarea ya tiene' : plan.alreadyReserved + ' tareas ya tienen' }} tiempo reservado este día.</p>
+            <p class="muted">{{ plan.alreadyReserved === 1 ? '1 tarea ya tiene' : plan.alreadyReserved + ' tareas ya tienen' }} tiempo reservado, este día u otro antes de vencer.</p>
           }
           <ul class="rows">
             @for (row of rows(); track row.key) {
@@ -327,11 +327,11 @@ export class PlanPage implements OnInit {
   }
 
   /** Al salir del campo y no en cada tecla: escribir una hora pasa por valores intermedios. */
-  protected async changeHour(field: Exclude<keyof PlanHours, 'hasBreak'>, event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    if (input.value === this.store.hours()[field] || this.asking) return;
-    if (await this.canDiscard()) await this.run(() => this.store.setHours({ [field]: input.value }));
-    else input.value = this.store.hours()[field];
+  protected async changeHour(field: Exclude<keyof PlanHours, 'hasBreak'>, picker: TimePickerComponent): Promise<void> {
+    const time = picker.value();
+    if (time === this.store.hours()[field] || this.asking) return;
+    if (await this.canDiscard()) await this.run(() => this.store.setHours({ [field]: time }));
+    else picker.value.set(this.store.hours()[field]);
   }
 
   protected async toggleBreak(event: Event): Promise<void> {

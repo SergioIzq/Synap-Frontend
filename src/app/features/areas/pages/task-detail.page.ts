@@ -38,6 +38,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CompletionSoundService } from '../../../core/services/completion-sound.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
 import { wideHost } from '../../../core/utils/wide-host';
+import { DatePickerComponent } from '../../../shared/components/date-picker.component';
 import { DurationPickerComponent } from '../../../shared/components/duration-picker.component';
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
@@ -67,6 +68,7 @@ import { AreasStore } from '../store/areas.store';
     CheckboxModule,
     DialogModule,
     FormsModule,
+    DatePickerComponent,
     InputTextModule,
     NgTemplateOutlet,
     NoteRemindersComponent,
@@ -211,7 +213,7 @@ import { AreasStore } from '../store/areas.store';
             </div>
             <div>
               <label for="task-due">Fecha límite @if (overdue()) { <span class="overdue">(vencida)</span> }</label>
-              <input id="task-due" type="date" pInputText class="full" [class.overdue]="overdue()" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" />
+              <app-date-picker inputId="task-due" size="small" [class.overdue]="overdue()" [(value)]="dueDate" />
             </div>
             <div>
               <label for="task-estimate">Duración estimada</label>
@@ -228,7 +230,7 @@ import { AreasStore } from '../store/areas.store';
       </ng-template>
 
       <ng-template #sideBlocks>
-        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [estimatedMinutes]="t.estimatedMinutes ?? null" [done]="t.status === 'done'" />
+        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [estimatedMinutes]="t.estimatedMinutes ?? null" [dueDate]="t.dueDate" [done]="t.status === 'done'" />
         <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
 
         <div class="danger-zone">

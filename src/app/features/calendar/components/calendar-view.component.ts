@@ -25,7 +25,7 @@ import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { CalendarStore } from '../store/calendar.store';
-import { ALL_AREAS, CalendarAreaFilter, CalendarEventDto } from '../services/calendar.models';
+import { ALL_AREAS, CalendarAreaFilter, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
 import { TaskSummary, areaTone, isOverdue, todayIso } from '../../../core/models';
@@ -272,7 +272,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             <div class="actions">
               <p-button label="Abrir tarea" icon="pi pi-check-square" size="small" [routerLink]="['/app/tareas', block.taskId]" />
               @if (block.movable) {
-                <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block.eventId)" />
+                <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
               }
               @if (!ev.recurring) {
                 <p-button label="Quitar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="removeBlock(ev, block.eventId)" />
@@ -442,10 +442,11 @@ export class CalendarViewComponent implements OnDestroy {
     }
   }
 
-  protected moveBlock(event: CalendarEventDto, eventId: string): void {
+  protected moveBlock(event: CalendarEventDto, { eventId, taskId }: CalendarEventBlock): void {
     this.blockDialog().openMove(
       { eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
       event.title,
+      this.store.dueDateOf(taskId),
     );
   }
 

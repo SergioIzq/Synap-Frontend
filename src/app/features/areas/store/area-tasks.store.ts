@@ -125,14 +125,16 @@ export class AreaTasksStore {
     if (areaId) await this.load(areaId);
   }
 
-  async create(input: TaskInput): Promise<void> {
+  /** Devuelve la tarea creada, o null si aún no hay elemento. Lanza si falla. */
+  async create(input: TaskInput): Promise<{ id: string; areaId: string } | null> {
     const areaId = this._areaId();
-    if (!areaId) return;
+    if (!areaId) return null;
     this._saving.set(true);
     try {
-      await firstValueFrom(this.taskService.create(areaId, input));
+      const id = await firstValueFrom(this.taskService.create(areaId, input));
       this.notifications.success('Tarea creada');
       await Promise.all([this.load(areaId), this.areasStore.refreshCounters()]);
+      return { id, areaId };
     } catch (err) {
       this.report(err, 'No se pudo crear la tarea.');
       throw err;

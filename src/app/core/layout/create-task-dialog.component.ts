@@ -1,28 +1,38 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { MAX_TASK_TITLE } from '../models';
+import { SelectButtonModule } from 'primeng/selectbutton';
+import { MAX_TASK_TITLE, TASK_PRIORITY_LABELS, TaskInput, TaskPriority } from '../models';
 import { TaskService } from '../services/api/task.service';
 import { NotificationService } from '../services/notification.service';
 import { apiErrorMessage } from '../utils/http-errors';
+import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { DurationPickerComponent } from '../../shared/components/duration-picker.component';
 import { AreaPickerComponent } from '../../features/areas/components/area-picker.component';
 import { AreasStore } from '../../features/areas/store/areas.store';
+import { PlanOnCreateComponent } from '../../features/calendar/components/plan-on-create.component';
+import { TimeBlockDialogComponent } from '../../features/calendar/components/time-block-dialog.component';
 
-/** «Crear › Tarea» (specs/web-experience «Botón Crear en escritorio»): título, elemento y duración, sin salir de la página. */
+/** «Crear › Tarea» (specs/web-experience «Botón Crear en escritorio»): título, elemento, fecha límite, prioridad y duración, sin salir de la página. */
 @Component({
   selector: 'app-create-task-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AreaPickerComponent, ButtonModule, DialogModule, DurationPickerComponent, InputTextModule, MessageModule, RouterLink],
+  imports: [
+    AreaPickerComponent, ButtonModule, DatePickerComponent, DialogModule, DurationPickerComponent, FormsModule, InputTextModule, MessageModule,
+    PlanOnCreateComponent, RouterLink, SelectButtonModule, TimeBlockDialogComponent,
+  ],
   styles: [`
     form { display: flex; flex-direction: column; gap: 1rem; }
     .label { display: block; margin-bottom: 0.35rem; font-size: var(--synap-text-sm); font-weight: 600; }
     input { width: 100%; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; }
+    app-duration-picker { display: flex; }
     p { margin: 0 0 1rem; }
     .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
   `],
@@ -49,9 +59,21 @@ import { AreasStore } from '../../features/areas/store/areas.store';
             <app-area-picker [options]="areas.options()" [(value)]="areaId" [clearable]="false" placeholder="Elige dónde va" ariaLabel="Ámbito o elemento" />
           </div>
           <div>
-            <label class="label" for="create-task-estimate">Duración estimada</label>
-            <app-duration-picker inputId="create-task-estimate" [(value)]="estimatedMinutes" />
+            <span class="label" aria-hidden="true">Prioridad</span>
+            <p-selectbutton [options]="priorities" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small"
+              [ngModel]="priority()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="priority.set($event)" aria-label="Prioridad" />
           </div>
+          <div class="row">
+            <div>
+              <label class="label" for="create-task-due">Fecha límite</label>
+              <app-date-picker inputId="create-task-due" size="small" [(value)]="dueDate" />
+            </div>
+            <div>
+              <label class="label" for="create-task-estimate">Duración estimada</label>
+              <app-duration-picker inputId="create-task-estimate" [(value)]="estimatedMinutes" />
+            </div>
+          </div>
+          <app-plan-on-create [dueDate]="dueDate()" [estimatedMinutes]="estimatedMinutes()" />
           <div class="buttons">
             <p-button type="button" label="Cancelar" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
             <p-button type="submit" label="Crear tarea" [loading]="saving()" [disabled]="!title().trim() || !areaId()" />
@@ -59,6 +81,8 @@ import { AreasStore } from '../../features/areas/store/areas.store';
         </form>
       }
     </p-dialog>
+
+    <app-time-block-dialog (changed)="changed.emit()" />
   `,
 })
 export class CreateTaskDialogComponent {
@@ -66,19 +90,30 @@ export class CreateTaskDialogComponent {
   private readonly tasks = inject(TaskService);
   private readonly notifications = inject(NotificationService);
 
-  /** Ya creada: el shell recarga la página si la muestra. */
-  readonly created = output<void>();
+  /** Se ha creado o se le ha reservado tiempo: el shell recarga la página si lo muestra. */
+  readonly changed = output<void>();
+
+  private readonly planOnCreate = viewChild(PlanOnCreateComponent);
+  private readonly blockDialog = viewChild.required(TimeBlockDialogComponent);
 
   protected readonly maxTitle = MAX_TASK_TITLE;
+  protected readonly priorities: { label: string; value: TaskPriority }[] = (['low', 'medium', 'high'] as const).map((value) => ({
+    label: TASK_PRIORITY_LABELS[value],
+    value,
+  }));
   protected readonly visible = signal(false);
   protected readonly title = signal('');
   protected readonly areaId = signal<string | null>(null);
+  protected readonly priority = signal<TaskPriority>('medium');
+  protected readonly dueDate = signal('');
   protected readonly estimatedMinutes = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   open(): void {
     this.title.set('');
+    this.priority.set('medium');
+    this.dueDate.set('');
     this.estimatedMinutes.set(null);
     this.error.set(null);
     this.visible.set(true);
@@ -93,10 +128,20 @@ export class CreateTaskDialogComponent {
     const areaId = this.areaId();
     if (!title || !areaId || this.saving()) return;
 
+    const input: TaskInput = {
+      title,
+      priority: this.priority(),
+      dueDate: this.dueDate() || null,
+      ...(this.estimatedMinutes() ? { estimatedMinutes: this.estimatedMinutes() } : {}),
+    };
+    // Se mira antes de crear: al cerrarse el diálogo la casilla deja de existir.
+    const plan = this.planOnCreate()?.active() ?? false;
+    let id: string;
+
     this.saving.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(this.tasks.create(areaId, { title, ...(this.estimatedMinutes() ? { estimatedMinutes: this.estimatedMinutes() } : {}) }));
+      id = await firstValueFrom(this.tasks.create(areaId, input));
     } catch (err) {
       this.error.set(apiErrorMessage(err, 'No se pudo crear la tarea.'));
       return;
@@ -106,6 +151,9 @@ export class CreateTaskDialogComponent {
     this.visible.set(false);
     this.notifications.success('Tarea creada', `En ${this.areas.node(areaId)?.name ?? 'su ámbito'}`);
     void this.areas.refreshCounters();
-    this.created.emit();
+    this.changed.emit();
+    if (plan) {
+      this.blockDialog().openReserve({ id, areaId, title, estimatedMinutes: input.estimatedMinutes, dueDate: input.dueDate, justCreated: true });
+    }
   }
 }

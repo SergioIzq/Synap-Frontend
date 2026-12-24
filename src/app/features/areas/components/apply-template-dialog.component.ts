@@ -3,9 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { formatDueDate, offsetLabel, taskCount, templateDueDate, todayIso } from '../../../core/models';
+import { DatePickerComponent } from '../../../shared/components/date-picker.component';
 import { AreaTasksStore } from '../store/area-tasks.store';
 import { TaskTemplatesStore } from '../store/task-templates.store';
 
@@ -18,11 +18,10 @@ import { TaskTemplatesStore } from '../store/task-templates.store';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [TaskTemplatesStore],
-  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, RouterLink, SelectModule],
+  imports: [ButtonModule, DatePickerComponent, DialogModule, FormsModule, RouterLink, SelectModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
     label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
-    input { width: 100%; min-width: 0; }
     :host ::ng-deep .p-select { width: 100%; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; max-height: 16rem; overflow-y: auto; }
     li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: var(--synap-text-sm); }
@@ -56,7 +55,7 @@ import { TaskTemplatesStore } from '../store/task-templates.store';
           </div>
           <div>
             <label for="apply-date">A partir de la fecha</label>
-            <input id="apply-date" type="date" pInputText min="2000-01-01" max="2100-12-31" [value]="date()" (input)="date.set($any($event.target).value)" />
+            <app-date-picker inputId="apply-date" min="2000-01-01" max="2100-12-31" [(value)]="date" />
           </div>
           @if (preview().length > 0) {
             <ul aria-label="Tareas que se van a crear">
