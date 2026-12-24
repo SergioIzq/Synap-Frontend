@@ -35,9 +35,13 @@ describe('ApplyTemplateDialogComponent', () => {
     await settle();
   }
 
+  /** El campo muestra «dd/mm/aaaa». */
+  const shown = (day: string) => day.split('-').reverse().join('/');
+
   async function choose(day: string): Promise<void> {
     fixture.debugElement.query(By.directive(Select)).triggerEventHandler('ngModelChange', 'viaje');
-    date().value = day;
+    date().dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+    date().value = shown(day);
     date().dispatchEvent(new Event('input'));
     await settle();
   }
@@ -60,7 +64,7 @@ describe('ApplyTemplateDialogComponent', () => {
 
   it('propone hoy y muestra cada tarea con su fecha, que cambia con la elegida', async () => {
     await open([TRIP]);
-    expect(date().value).toBe(todayIso());
+    expect(date().value).toBe(shown(todayIso()));
     expect(submit().disabled).toBe(true);
 
     await choose('2090-03-10');
@@ -87,7 +91,7 @@ describe('ApplyTemplateDialogComponent', () => {
     submit().click();
     await settle();
     expect(document.querySelector('[role="alert"]')!.textContent).toContain('Elemento archivado.');
-    expect(date().value).toBe('2090-03-10');
+    expect(date().value).toBe('10/03/2090');
     expect(rows()).toHaveLength(3);
 
     submit().click();

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { durationOptions } from '../../calendar/services/time-blocks';
+import { TimePickerComponent } from '../../../shared/components/time-picker.component';
 import { PlanEntry, PlanStore } from '../store/plan.store';
 
 /** Cambia la hora, la duración y el calendario de una tarea del plan (specs/planificacion-del-dia «Ajustar el plan»). */
@@ -12,11 +12,10 @@ import { PlanEntry, PlanStore } from '../store/plan.store';
   selector: 'app-plan-entry-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, SelectModule],
+  imports: [ButtonModule, DialogModule, FormsModule, SelectModule, TimePickerComponent],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
     label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
-    input { width: 100%; min-width: 0; }
     :host ::ng-deep .p-select { width: 100%; }
     p { margin: 0; overflow-wrap: anywhere; }
     .hint { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
@@ -31,7 +30,7 @@ import { PlanEntry, PlanStore } from '../store/plan.store';
         <div class="row">
           <div>
             <label for="plan-time">Empieza</label>
-            <input id="plan-time" type="time" pInputText [value]="time()" (input)="time.set($any($event.target).value)" />
+            <app-time-picker inputId="plan-time" [(value)]="time" />
           </div>
           <div>
             <label for="plan-duration">Duración</label>

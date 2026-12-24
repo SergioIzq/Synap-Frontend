@@ -9,6 +9,7 @@ import { CalendarDto, CalendarEventDto, TimeBlock } from '../services/calendar.m
 import { CalendarService } from '../services/calendar.service';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { durationOptions, nextHalfHour, overlapping, proposedCalendar, rememberCalendar, toRange } from '../services/time-blocks';
+import { PlanService } from '../../../core/services/api/plan.service';
 import { CalendarStore } from '../store/calendar.store';
 import { TaskBlocksComponent } from './task-blocks.component';
 
@@ -74,8 +75,9 @@ describe('Bloques de tiempo', () => {
       event('Festivo', '2027-01-14T00:00:00Z', '2027-01-15T00:00:00Z', { allDay: true }),
       event('Este bloque', '2027-01-14T10:00:00Z', '2027-01-14T11:00:00Z', { block: own }),
     ];
-    expect(overlapping(events, range, 'b1')).toEqual(['Reunión']);
-    expect(overlapping(events, range, null)).toEqual(['Reunión', 'Este bloque']);
+    const titles = (movingId: string | null) => overlapping(events, range, movingId).map((e) => e.title);
+    expect(titles('b1')).toEqual(['Reunión']);
+    expect(titles(null)).toEqual(['Reunión', 'Este bloque']);
   });
 
   describe('TaskBlocksComponent', () => {
@@ -83,6 +85,7 @@ describe('Bloques de tiempo', () => {
     let calendars: ReturnType<typeof signal<CalendarDto[]>>;
     let confirm: ReturnType<typeof vi.fn>;
     const service = { listBlocks: vi.fn(), listEvents: vi.fn(), reserveBlock: vi.fn(), moveBlock: vi.fn(), removeBlock: vi.fn() };
+    const plan = { firstSlot: vi.fn() };
 
     const text = () => (fixture.nativeElement as HTMLElement).textContent!;
     const button = (label: string) =>
@@ -113,6 +116,9 @@ describe('Bloques de tiempo', () => {
     beforeEach(() => {
       Object.values(service).forEach((fn) => fn.mockReset());
       service.listEvents.mockReturnValue(of({ isSuccess: true, value: { events: [] } }));
+      plan.firstSlot.mockReset().mockReturnValue(throwError(() => new Error('sin búsqueda')));
+      // jsdom no trae matchMedia y el desplegable de PrimeNG lo usa.
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
       calendars = signal([calendar('personal'), calendar('trabajo', { areaId: 'montrel' }), calendar('apagado', { enabled: false })]);
       confirm = vi.fn();
       TestBed.configureTestingModule({
@@ -122,6 +128,7 @@ describe('Bloques de tiempo', () => {
           MessageService,
           { provide: ConfirmationService, useValue: { confirm } },
           { provide: CalendarService, useValue: service },
+          { provide: PlanService, useValue: plan },
           { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
           { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
         ],
@@ -185,7 +192,7 @@ describe('Bloques de tiempo', () => {
       button('Reservar tiempo')!.click();
       await settle(120);
 
-      expect(document.querySelector('.notice')!.textContent).toContain('Coincide con «Reunión de equipo»');
+      expect(document.querySelector('.overlap')!.textContent).toContain('Coincide con «Reunión de equipo»');
       expect(submit().disabled).toBe(false);
     });
 

@@ -255,7 +255,7 @@ describe('AreaGoalsComponent', () => {
     await chooseJapan();
 
     expect(document.querySelector<HTMLInputElement>('#goal-title')!.value).toBe('Japón');
-    expect(document.querySelector<HTMLInputElement>('#goal-date')!.value).toBe('2027-04-01');
+    expect(document.querySelector<HTMLInputElement>('#goal-date')!.value).toBe('01/04/2027');
     expect(document.querySelector('#goal-target')).toBeNull();
     expect(document.querySelector('.p-dialog')!.textContent).toContain('750 de 3000 €');
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -11,8 +11,11 @@ import {
   TaskInput,
   TaskPriority,
 } from '../../../core/models';
+import { DatePickerComponent } from '../../../shared/components/date-picker.component';
 import { DurationPickerComponent } from '../../../shared/components/duration-picker.component';
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
+import { PlanOnCreateComponent } from '../../calendar/components/plan-on-create.component';
+import { TimeBlockDialogComponent } from '../../calendar/components/time-block-dialog.component';
 import { AreaTasksStore } from '../store/area-tasks.store';
 
 /**
@@ -25,7 +28,7 @@ import { AreaTasksStore } from '../store/area-tasks.store';
   selector: 'app-task-quick-create',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DurationPickerComponent, FormsModule, InputTextModule, RecurrencePickerComponent, SelectButtonModule],
+  imports: [ButtonModule, DatePickerComponent, DurationPickerComponent, FormsModule, InputTextModule, PlanOnCreateComponent, RecurrencePickerComponent, SelectButtonModule, TimeBlockDialogComponent],
   styles: [`
     :host { display: block; margin-bottom: 0.9rem; }
     .title-row { display: flex; gap: 0.5rem; input { flex: 1; min-width: 0; } }
@@ -45,7 +48,7 @@ import { AreaTasksStore } from '../store/area-tasks.store';
     .steps .pi-circle { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
 
     .props { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-    .props input { width: auto; }
+    .props app-date-picker { width: 9.5rem; }
     .hint { margin: 0; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
   `],
   template: `
@@ -93,13 +96,16 @@ import { AreaTasksStore } from '../store/area-tasks.store';
               (ngModelChange)="priority.set($event)"
               aria-label="Prioridad"
             />
-            <input type="date" pInputText size="small" [value]="dueDate()" (input)="dueDate.set($any($event.target).value)" aria-label="Fecha límite" />
+            <app-date-picker size="small" [(value)]="dueDate" ariaLabel="Fecha límite" />
             <app-duration-picker [(value)]="estimatedMinutes" />
             <app-recurrence-picker [dueDate]="dueDate()" [(value)]="recurrence" />
           </div>
+          <app-plan-on-create [dueDate]="dueDate()" [estimatedMinutes]="estimatedMinutes()" />
         </div>
       }
     </form>
+
+    <app-time-block-dialog />
   `,
 })
 export class TaskQuickCreateComponent {
@@ -123,6 +129,8 @@ export class TaskQuickCreateComponent {
   /** Se despliega al escribir un título y se pliega al vaciar el título y los pasos. */
   protected readonly expanded = computed(() => !!this.title().trim() || this.steps().some((s) => s.trim()));
 
+  private readonly planOnCreate = viewChild(PlanOnCreateComponent);
+  private readonly blockDialog = viewChild.required(TimeBlockDialogComponent);
   private readonly stepInputs = viewChildren<ElementRef<HTMLInputElement>>('stepInput');
 
   protected setStep(index: number, value: string): void {
@@ -190,9 +198,14 @@ export class TaskQuickCreateComponent {
       ...(this.estimatedMinutes() ? { estimatedMinutes: this.estimatedMinutes() } : {}),
     };
 
+    const plan = this.planOnCreate()?.active() ?? false;
+
     try {
-      await this.store.create(input);
+      const created = await this.store.create(input);
       this.reset();
+      if (plan && created) {
+        this.blockDialog().openReserve({ ...created, title, estimatedMinutes: input.estimatedMinutes, dueDate: input.dueDate, justCreated: true });
+      }
     } catch {
       // El store ya avisó; se conserva todo lo escrito.
     }

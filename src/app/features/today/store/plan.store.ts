@@ -4,6 +4,7 @@ import { DayPlan, PlanHours, TodayTask, nextDayIso, todayIso } from '../../../co
 import { PlanService } from '../../../core/services/api/plan.service';
 import { parseApiDate } from '../../../core/utils/dates';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
+import { hoursError, readHours, saveHours } from '../../../core/utils/plan-preferences';
 import { AreasStore } from '../../areas/store/areas.store';
 import { TimeBlock } from '../../calendar/services/calendar.models';
 import { CalendarService } from '../../calendar/services/calendar.service';
@@ -11,9 +12,6 @@ import { proposedCalendar, rememberCalendar, toInputs, toRange } from '../../cal
 import { CalendarStore } from '../../calendar/store/calendar.store';
 import { ALL_AREAS } from '../plan-link';
 import { TodayStore } from './today.store';
-
-export const PLAN_HOURS_KEY = 'plan_hours';
-export const DEFAULT_HOURS: PlanHours = { from: '09:00', to: '19:00', hasBreak: true, breakFrom: '14:00', breakTo: '15:00' };
 
 export type PlanDay = 'today' | 'tomorrow';
 
@@ -37,37 +35,7 @@ export interface PlanEntry extends PlanAdjustment {
   attempts: { calendarId: string; start: number; end: number }[];
 }
 
-const TIME = /^\d{2}:\d{2}$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-function readHours(): PlanHours {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PLAN_HOURS_KEY) ?? 'null') as Partial<PlanHours> | null;
-    const hours = { ...DEFAULT_HOURS, ...saved };
-    const times = [hours.from, hours.to, hours.breakFrom, hours.breakTo];
-    return times.every((time) => TIME.test(time)) && hours.from < hours.to ? hours : DEFAULT_HOURS;
-  } catch {
-    return DEFAULT_HOURS;
-  }
-}
-
-function saveHours(hours: PlanHours): void {
-  try {
-    localStorage.setItem(PLAN_HOURS_KEY, JSON.stringify(hours));
-  } catch {
-    // Sin almacenamiento solo se pierde el recuerdo del horario.
-  }
-}
-
-/** Por qué no vale un horario, o null. El servidor comprueba lo mismo. */
-export function hoursError(hours: PlanHours): string | null {
-  if (!hours.from || !hours.to) return 'Indica a qué hora empiezas y a qué hora acabas.';
-  if (hours.to <= hours.from) return 'El horario tiene que acabar después de empezar.';
-  if (!hours.hasBreak) return null;
-  if (!hours.breakFrom || !hours.breakTo) return 'Indica cuándo empieza y acaba la pausa, o quítala.';
-  if (hours.breakTo <= hours.breakFrom) return 'La pausa tiene que acabar después de empezar.';
-  return hours.breakFrom < hours.from || hours.breakTo > hours.to ? 'La pausa tiene que quedar dentro del horario.' : null;
-}
 
 /** Hoy, o mañana si el horario de hoy ya ha terminado. */
 export function initialDay(hours: PlanHours, now: Date): PlanDay {

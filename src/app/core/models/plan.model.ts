@@ -23,7 +23,7 @@ export interface DayPlan {
   date: string;
   items: PlanItem[];
   unplaced: TodaySection<PlanUnplaced>;
-  /** Cuántas quedan fuera por tener ya tiempo reservado ese día. */
+  /** Cuántas quedan fuera por tener ya tiempo reservado, ese día u otro antes de vencer. */
   alreadyReserved: number;
   events: TodayEvent[];
   /** null si no hay ningún calendario conectado. */
@@ -37,6 +37,33 @@ export interface PlanHours {
   hasBreak: boolean;
   breakFrom: string;
   breakTo: string;
+}
+
+/** Lo que se pide a GET /api/plan/slot: el primer rato libre donde cabe una duración. */
+export interface SlotRequest {
+  minutes: number;
+  hours: PlanHours;
+  weekends: boolean;
+  dueDate?: string | null;
+  /** Desde cuándo se busca; ahora si falta. */
+  after?: Date;
+  /** El bloque que se mueve, que no cuenta como ocupado. */
+  ignoreEventId?: string;
+}
+
+/** Un hueco libre. Instantes UTC, como los da la API. */
+export interface PlanSlot {
+  startUtc: string;
+  endUtc: string;
+  afterDueDate: boolean;
+}
+
+/** GET /api/plan/slot. */
+export interface FirstSlot {
+  /** null si no hay ninguno en los próximos 60 días. */
+  slot: PlanSlot | null;
+  /** null si no hay ningún calendario conectado. */
+  calendar: TodayCalendarState | null;
 }
 
 export interface PlanRequest {

@@ -9,7 +9,8 @@ import { CalendarDto, ReserveBlockRequest } from '../../calendar/services/calend
 import { CalendarService } from '../../calendar/services/calendar.service';
 import { CalendarStore } from '../../calendar/store/calendar.store';
 import { ALL_AREAS } from '../plan-link';
-import { DEFAULT_HOURS, PLAN_HOURS_KEY, PlanStore, hoursError, initialDay } from './plan.store';
+import { DEFAULT_HOURS, PLAN_HOURS_KEY, hoursError } from '../../../core/utils/plan-preferences';
+import { PlanStore, initialDay } from './plan.store';
 import { dayPlan, planCalendar, planEvent, planItem, reservedBlock } from './plan.testing';
 import { TodayStore } from './today.store';
 

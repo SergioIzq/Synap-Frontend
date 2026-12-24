@@ -21,6 +21,27 @@ describe('PlanService', () => {
     });
   });
 
+  /** planificar-al-crear-tarea 2.2. */
+  it('la búsqueda de hueco envía solo lo que se indica', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(PlanService);
+    const sent = () => {
+      const { params } = http.expectOne((r) => r.url.endsWith('/plan/slot')).request;
+      return Object.fromEntries(params.keys().map((key) => [key, params.get(key)]));
+    };
+    const base = { minutes: '90', from: '09:00', to: '19:00', timezone: browserTimezone() };
+
+    service.firstSlot({ minutes: 90, hours: { ...hours, hasBreak: false }, weekends: false, dueDate: null }).subscribe();
+    expect(sent()).toEqual({ ...base, weekends: 'false' });
+
+    const after = new Date('2027-01-14T10:00:00Z');
+    service.firstSlot({ minutes: 90, hours, weekends: true, dueDate: '2027-01-15', after, ignoreEventId: 'b1' }).subscribe();
+    expect(sent()).toEqual({
+      ...base, weekends: 'true', breakFrom: '14:00', breakTo: '15:00', dueDate: '2027-01-15', after: after.toISOString(), ignoreEventId: 'b1',
+    });
+  });
+
   it('sin pausa ni ámbito no los envía', () => {
     expect(Object.keys(params({ hasBreak: false }, null)).sort()).toEqual(['date', 'from', 'timezone', 'to']);
   });
