@@ -20,6 +20,9 @@ import { PullToRefreshService } from '../services/pull-to-refresh.service';
 import { CreateTaskDialogComponent } from './create-task-dialog.component';
 import { INBOX_PATH, MORE_GROUPS, NAV_GROUPS, SETTINGS_NAV, TAB_NAV } from './nav';
 
+/** Las páginas que pueden mostrar una tarea creada desde «Crear» o su tiempo reservado. */
+const TASK_PAGES = ['/app/hoy', '/app/calendar', '/app/ambitos'];
+
 /**
  * Both navigations are always rendered and CSS picks one at the 768px breakpoint
  * (mobile-and-ux-polish design.md Decision 1) - no BreakpointObserver, so there's no
@@ -345,7 +348,7 @@ import { INBOX_PATH, MORE_GROUPS, NAV_GROUPS, SETTINGS_NAV, TAB_NAV } from './na
     }
 
     <app-command-palette />
-    <app-create-task-dialog (created)="taskCreated()" />
+    <app-create-task-dialog (changed)="taskChanged()" />
   `,
 })
 export class AppShellComponent {
@@ -437,9 +440,9 @@ export class AppShellComponent {
     void this.router.navigate(['/app/notes'], { queryParams: { compose: 1 } });
   }
 
-  /** Una tarea recién creada no tiene fecha: solo se ve en la página de su elemento. */
-  protected taskCreated(): void {
-    if (this.currentPath().startsWith('/app/ambitos')) void this.pageReload.reload();
+  /** Una tarea creada desde «Crear», o el tiempo que se le reserva, puede verse en la página abierta. */
+  protected taskChanged(): void {
+    if (TASK_PAGES.some((page) => this.currentPath().startsWith(page))) void this.pageReload.reload();
   }
 
   protected openSearch(): void {

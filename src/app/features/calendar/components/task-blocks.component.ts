@@ -51,7 +51,7 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
                 </small>
               </div>
               @if (block.movable) {
-                <p-button icon="pi pi-clock" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Mover ' + when(block)" (onClick)="dialog.openMove(block, taskTitle())" />
+                <p-button icon="pi pi-clock" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Mover ' + when(block)" (onClick)="dialog.openMove(block, taskTitle(), dueDate())" />
               }
               @if (!block.recurring) {
                 <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" [rounded]="true" [ariaLabel]="'Quitar ' + when(block)" (onClick)="remove(block)" />
@@ -71,7 +71,7 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
             <p class="muted">Ninguno para esta tarea.</p>
           }
           @if (!done()) {
-            <p-button icon="pi pi-calendar-plus" label="Reservar tiempo" size="small" severity="secondary" [text]="true" (onClick)="dialog.openReserve(taskId(), taskTitle(), areaId(), estimatedMinutes())" />
+            <p-button icon="pi pi-calendar-plus" label="Reservar tiempo" size="small" severity="secondary" [text]="true" (onClick)="reserve(dialog)" />
           }
         }
       }
@@ -86,6 +86,8 @@ export class TaskBlocksComponent {
   readonly areaId = input.required<string>();
   /** Lo que se propone al reservar; null si la tarea no está estimada. */
   readonly estimatedMinutes = input<number | null>(null);
+  /** La guardada, «yyyy-MM-dd»; null sin fecha límite. */
+  readonly dueDate = input<string | null>(null);
   /** En una tarea hecha se ven los bloques, pero no se reservan más. */
   readonly done = input(false);
 
@@ -112,6 +114,12 @@ export class TaskBlocksComponent {
     } catch (err) {
       if (taskId === this.taskId()) this.error.set(apiErrorMessage(err, 'No se pudo cargar el tiempo reservado.'));
     }
+  }
+
+  protected reserve(dialog: TimeBlockDialogComponent): void {
+    dialog.openReserve({
+      id: this.taskId(), title: this.taskTitle(), areaId: this.areaId(), estimatedMinutes: this.estimatedMinutes(), dueDate: this.dueDate(),
+    });
   }
 
   protected async remove(block: TimeBlock): Promise<void> {

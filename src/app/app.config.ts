@@ -6,6 +6,7 @@ import { providePrimeNG } from 'primeng/config';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
 import { routes } from './app.routes';
+import { PRIMENG_ES } from './core/primeng-es';
 import { SynapTheme } from './core/theme';
 import { ThemeService } from './core/services/theme.service';
 import { AppUpdateService } from './core/services/app-update.service';
@@ -30,7 +31,7 @@ export const appConfig: ApplicationConfig = {
     // App-wide so any page can raise a toast or a confirmation; rendered once in app-shell.
     MessageService,
     ConfirmationService,
-    providePrimeNG({ theme: { preset: SynapTheme, options: { darkModeSelector: '.app-dark' } } }),
+    providePrimeNG({ translation: PRIMENG_ES, theme: { preset: SynapTheme, options: { darkModeSelector: '.app-dark' } } }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

@@ -21,6 +21,7 @@ import {
 } from '../../../core/models';
 import { AreaService } from '../../../core/services/api/area.service';
 import { GoalService } from '../../../core/services/api/goal.service';
+import { DatePickerComponent } from '../../../shared/components/date-picker.component';
 import { AreaGoalsStore } from '../store/area-goals.store';
 
 interface TaskOption {
@@ -36,7 +37,7 @@ interface TaskOption {
   selector: 'app-goal-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, MultiSelectModule, SelectButtonModule, SelectModule, TextareaModule],
+  imports: [ButtonModule, DatePickerComponent, DialogModule, FormsModule, InputTextModule, MultiSelectModule, SelectButtonModule, SelectModule, TextareaModule],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
     label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
@@ -73,7 +74,7 @@ interface TaskOption {
 
         <div>
           <label for="goal-date">Fecha objetivo (opcional)</label>
-          <input id="goal-date" type="date" pInputText [value]="targetDate()" (input)="targetDate.set($any($event.target).value)" />
+          <app-date-picker inputId="goal-date" [(value)]="targetDate" />
         </div>
 
         @if (!editing()) {

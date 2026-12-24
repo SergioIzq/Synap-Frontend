@@ -1,5 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MessageService } from 'primeng/api';
+import { of, throwError } from 'rxjs';
+import { PlanService } from '../../../core/services/api/plan.service';
+import { CalendarService } from '../../calendar/services/calendar.service';
+import { CalendarStore } from '../../calendar/store/calendar.store';
+import { AreasStore } from '../store/areas.store';
 import { AreaTasksStore } from '../store/area-tasks.store';
 import { TaskQuickCreateComponent } from './task-quick-create.component';
 
@@ -8,6 +14,9 @@ describe('TaskQuickCreateComponent', () => {
   let fixture: ComponentFixture<TaskQuickCreateComponent>;
   let store: { create: ReturnType<typeof vi.fn>; saving: ReturnType<typeof signal<boolean>> };
   let el: HTMLElement;
+  const calendars = signal<unknown[]>([]);
+  const firstSlot = vi.fn();
+  const reserveBlock = vi.fn();
 
   const titleInput = () => el.querySelector<HTMLInputElement>('input[aria-label="Nueva tarea"]')!;
   const stepInputs = () => Array.from(el.querySelectorAll<HTMLInputElement>('.steps input'));
@@ -44,10 +53,21 @@ describe('TaskQuickCreateComponent', () => {
   }
 
   beforeEach(() => {
-    store = { create: vi.fn().mockResolvedValue(undefined), saving: signal(false) };
+    localStorage.clear();
+    calendars.set([{ id: 'personal', name: 'Personal', enabled: true, areaId: null }]);
+    reserveBlock.mockReset();
+    firstSlot.mockReset().mockReturnValue(of({ slot: { startUtc: '2027-01-14T10:00:00Z', endUtc: '2027-01-14T11:30:00Z', afterDueDate: false }, calendar: null }));
+    store = { create: vi.fn().mockResolvedValue({ id: 't1', areaId: 'web' }), saving: signal(false) };
     TestBed.configureTestingModule({
       imports: [TaskQuickCreateComponent],
-      providers: [{ provide: AreaTasksStore, useValue: store }],
+      providers: [
+        MessageService,
+        { provide: AreaTasksStore, useValue: store },
+        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
+        { provide: CalendarStore, useValue: { calendars, loadCalendars: vi.fn().mockResolvedValue(undefined) } },
+        { provide: CalendarService, useValue: { reserveBlock, listEvents: () => of({ isSuccess: true, value: { events: [] } }) } },
+        { provide: PlanService, useValue: { firstSlot } },
+      ],
     });
     fixture = TestBed.createComponent(TaskQuickCreateComponent);
     el = fixture.nativeElement;
@@ -61,6 +81,81 @@ describe('TaskQuickCreateComponent', () => {
 
     expect(store.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Preparar la demo', estimatedMinutes: 90 }));
     expect(fixture.componentInstance['estimatedMinutes']()).toBeNull();
+  });
+
+  /** planificar-al-crear-tarea 2.7 (specs/tareas «Ofrecer planificar al crear»). */
+  describe('planificar al crear', () => {
+    const option = () => el.querySelector<HTMLInputElement>('app-plan-on-create input');
+    const dialogButton = (label: string) =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.p-dialog button')).find((b) => b.textContent!.trim() === label);
+
+    async function fill(dueDate = '2027-01-15', minutes: number | null = 90): Promise<void> {
+      await type(titleInput(), 'Preparar la demo');
+      fixture.componentInstance['dueDate'].set(dueDate);
+      fixture.componentInstance['estimatedMinutes'].set(minutes);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => fixture.destroy());
+
+    it('solo aparece con fecha límite, duración y un calendario activo', async () => {
+      await fill('', 90);
+      expect(option()).toBeNull();
+      await fill('2027-01-15', null);
+      expect(option()).toBeNull();
+      await fill();
+      expect(option()!.checked).toBe(true);
+      calendars.set([{ id: 'personal', enabled: false }]);
+      fixture.detectChanges();
+      expect(option()).toBeNull();
+    });
+
+    it('tras crear propone el hueco y «Ahora no» no reserva nada', async () => {
+      await fill();
+      await submit();
+
+      expect(store.create).toHaveBeenCalledOnce();
+      expect(firstSlot).toHaveBeenCalledWith(expect.objectContaining({ minutes: 90, dueDate: '2027-01-15' }));
+      expect(titleInput().value).toBe('');
+      dialogButton('Ahora no')!.click();
+      await fixture.whenStable();
+      expect(reserveBlock).not.toHaveBeenCalled();
+    });
+
+    it('si falla la reserva se reintenta el mismo bloque sin crear otra tarea', async () => {
+      reserveBlock.mockReturnValue(throwError(() => new Error('x')));
+      await fill();
+      await submit();
+      const dialog = fixture.componentInstance['blockDialog']();
+      await dialog['save']();
+      expect(dialog['error']()).toBeTruthy();
+      expect(dialog['visible']()).toBe(true);
+      await dialog['save']();
+
+      expect(reserveBlock.mock.calls[1]).toEqual(reserveBlock.mock.calls[0]);
+      expect(reserveBlock.mock.calls[0][0]).toBe('t1');
+      expect(store.create).toHaveBeenCalledOnce();
+    });
+
+    it('desmarcarla se recuerda y no abre nada', async () => {
+      await fill();
+      option()!.click();
+      await submit();
+      expect(firstSlot).not.toHaveBeenCalled();
+
+      await fill();
+      expect(option()!.checked).toBe(false);
+    });
+
+    it('si la creación falla no se abre el diálogo', async () => {
+      store.create.mockRejectedValue(new Error('x'));
+      await fill();
+      await submit();
+      expect(firstSlot).not.toHaveBeenCalled();
+      expect(titleInput().value).toBe('Preparar la demo');
+    });
   });
 
   it('stays folded until a title is typed', async () => {
