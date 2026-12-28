@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 import { NEVER, Subject, of, throwError } from 'rxjs';
-import { FirstSlot, SlotRequest, todayIso } from '../../../core/models';
+import { FirstSlot, HabitOccurrence, SlotRequest, todayIso } from '../../../core/models';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { DEFAULT_HOURS, saveHours } from '../../../core/utils/plan-preferences';
 import { AreasStore } from '../../areas/store/areas.store';
@@ -34,6 +35,7 @@ describe('TimeBlockDialogComponent', () => {
   let events: CalendarEventDto[];
   const service = { listEvents: vi.fn(), reserveBlock: vi.fn(), moveBlock: vi.fn() };
   const firstSlot = vi.fn();
+  const occurrences = vi.fn();
 
   const text = () => document.querySelector('.p-dialog')!.textContent!.replace(/\s+/g, ' ');
   const button = (label: string) =>
@@ -66,12 +68,14 @@ describe('TimeBlockDialogComponent', () => {
     service.reserveBlock.mockReturnValue(of({ start: at(10).toISOString() }));
     service.moveBlock.mockReturnValue(of({ start: at(10).toISOString() }));
     firstSlot.mockReset().mockReturnValue(of(slot(at(10))));
+    occurrences.mockReset().mockReturnValue(of([]));
     TestBed.configureTestingModule({
       imports: [TimeBlockDialogComponent],
       providers: [
         MessageService,
         { provide: CalendarService, useValue: service },
         { provide: PlanService, useValue: { firstSlot } },
+        { provide: HabitService, useValue: { occurrences } },
         { provide: CalendarStore, useValue: { calendars: signal([{ id: 'personal', name: 'Personal', enabled: true, areaId: null }]) } },
         { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
       ],
@@ -249,6 +253,42 @@ describe('TimeBlockDialogComponent', () => {
       check.next({ isSuccess: true, value: { events: [] } });
       await saved;
       expect(service.reserveBlock).not.toHaveBeenCalled();
+    });
+  });
+
+  /** habitos-con-hora 2.7. */
+  describe('con un hábito a esa hora', () => {
+    const gym: HabitOccurrence = { habitId: 'gym', name: 'Gimnasio', icon: null, color: null, day: '2027-01-14', startTime: '09:30', durationMinutes: 60, done: false, canMark: true };
+
+    it('avisa y ofrece moverlo a cuando termine', async () => {
+      occurrences.mockReturnValue(of([gym]));
+      await openAt10(slot(at(10, 30)));
+      expect(occurrences).toHaveBeenCalledWith('2027-01-14', '2027-01-14');
+      expect(text()).toContain('Coincide con «Gimnasio» (09:30 a 10:30)');
+      expect(firstSlot).toHaveBeenLastCalledWith(expect.objectContaining({ after: at(10, 30) }));
+      button('Mover a las 10:30')!.click();
+      await settle();
+      expect(form()).toEqual(['2027-01-14', '10:30']);
+      expect(document.querySelector('.overlap')).toBeNull();
+    });
+
+    it('también se mira al confirmar', async () => {
+      await openAt10(null);
+      occurrences.mockReturnValue(of([gym]));
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveBlock).not.toHaveBeenCalled();
+      expect(text()).toContain('«Gimnasio»');
+    });
+
+    it('cumplido o sin hora no cuenta, y si no se pueden leer avisa solo de los eventos', async () => {
+      occurrences.mockReturnValue(of([{ ...gym, done: true }, { ...gym, startTime: null, durationMinutes: null }]));
+      await openAt10(null);
+      expect(document.querySelector('.overlap')).toBeNull();
+
+      occurrences.mockReturnValue(throwError(() => new Error('x')));
+      await openAt10(null, event('Reunión', at(10), at(11)));
+      expect(text()).toContain('Coincide con «Reunión»');
     });
   });
 

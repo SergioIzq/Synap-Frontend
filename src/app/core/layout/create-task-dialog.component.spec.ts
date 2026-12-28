@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { TaskService } from '../services/api/task.service';
 import { NotificationService } from '../services/notification.service';
 import { AreasStore } from '../../features/areas/store/areas.store';
+import { HabitService } from '../services/api/habit.service';
 import { PlanService } from '../services/api/plan.service';
 import { CalendarService } from '../../features/calendar/services/calendar.service';
 import { CalendarStore } from '../../features/calendar/store/calendar.store';
@@ -30,6 +31,7 @@ describe('CreateTaskDialogComponent', () => {
         provideNoopAnimations(),
         provideRouter([]),
         { provide: PlanService, useValue: { firstSlot } },
+        { provide: HabitService, useValue: { occurrences: () => of([]) } },
         { provide: CalendarService, useValue: { reserveBlock, listEvents: () => of({ isSuccess: true, value: { events: [] } }) } },
         { provide: CalendarStore, useValue: { calendars: signal([{ id: 'personal', name: 'Personal', enabled: true, areaId: null }]), loadCalendars: async () => undefined } },
         { provide: TaskService, useValue: { create } },

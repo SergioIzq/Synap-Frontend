@@ -7,7 +7,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
-import { PlanHours, TodayEvent, areaTone, durationLabel } from '../../../core/models';
+import { PlanHabit, PlanHours, TodayEvent, areaTone, durationLabel } from '../../../core/models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { parseApiDate } from '../../../core/utils/dates';
 import { TimePickerComponent } from '../../../shared/components/time-picker.component';
@@ -17,7 +17,7 @@ import { PlanEntryDialogComponent } from '../components/plan-entry-dialog.compon
 import { calendarStaleNotice, clock, eventTime } from '../day-thread';
 import { PlanDay, PlanEntry, PlanStore, endOf, startOf } from '../store/plan.store';
 
-type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } | { entry: null; event: TodayEvent });
+type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; habit?: PlanHabit };
 
 /**
  * La página «Planificar» (specs/planificacion-del-dia): propone cuándo hacer las tareas de hoy o de
@@ -51,7 +51,8 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
     .time { font-variant-numeric: tabular-nums; font-weight: 600; }
     .body { min-width: 0; padding-left: 0.8rem; border-left: 4px solid var(--color, var(--p-text-muted-color)); }
     .event .body { border-left-style: dotted; }
-    .event { color: var(--p-text-muted-color); }
+    .habit .body { border-left-style: double; }
+    .event, .habit { color: var(--p-text-muted-color); }
     .title { color: inherit; font-weight: 600; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
     a.title:hover { text-decoration: underline; }
     .meta { display: flex; flex-wrap: wrap; gap: 0 0.85rem; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
@@ -142,6 +143,14 @@ type Row = { key: string; start: number } & ({ entry: PlanEntry; event: null } |
                   <div class="body">
                     <span class="title">{{ event.title || '(sin título)' }}</span>
                     <div class="meta"><span class="kind"><i class="pi pi-calendar" aria-hidden="true"></i> Evento</span>@if (event.calendarName) { <span>{{ event.calendarName }}</span> }</div>
+                  </div>
+                </li>
+              } @else if (row.habit; as habit) {
+                <li class="habit" [style.--color]="tone(habit.color ?? null)">
+                  <span class="time">{{ timeOfHabit(habit) }}</span>
+                  <div class="body">
+                    <span class="title">{{ habit.name }}</span>
+                    <div class="meta"><span class="kind"><i class="pi pi-check-circle" aria-hidden="true"></i> Hábito</span></div>
                   </div>
                 </li>
               } @else if (row.entry; as entry) {
@@ -258,8 +267,9 @@ export class PlanPage implements OnInit {
   protected readonly rows = computed<Row[]>(() => {
     const events = (this.store.plan()?.events ?? []).filter((event) => !event.allDay);
     return [
-      ...events.map((event, i) => ({ key: `event-${i}`, start: parseApiDate(event.startUtc).getTime(), entry: null, event })),
-      ...this.store.entries().map((entry) => ({ key: entry.task.id, start: startOf(entry), entry, event: null })),
+      ...events.map((event, i) => ({ key: `event-${i}`, start: parseApiDate(event.startUtc).getTime(), event })),
+      ...(this.store.plan()?.habits ?? []).map((habit) => ({ key: `habit-${habit.id}`, start: parseApiDate(habit.startUtc).getTime(), habit })),
+      ...this.store.entries().map((entry) => ({ key: entry.task.id, start: startOf(entry), entry })),
     ].sort((a, b) => a.start - b.start);
   });
 
@@ -298,6 +308,10 @@ export class PlanPage implements OnInit {
     const day = new Date(`${this.store.plan()!.date}T00:00:00`);
     const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
     return eventTime(parseApiDate(event.startUtc).getTime(), parseApiDate(event.endUtc).getTime(), day.getTime(), next.getTime()).replace(' a ', ' – ');
+  }
+
+  protected timeOfHabit(habit: PlanHabit): string {
+    return `${clock(parseApiDate(habit.startUtc))} – ${clock(parseApiDate(habit.endUtc))}`;
   }
 
   protected calendarName(entry: PlanEntry): string | undefined {

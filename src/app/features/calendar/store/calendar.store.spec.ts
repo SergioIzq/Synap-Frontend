@@ -4,7 +4,8 @@ import { CalendarStore, taskDayRange } from './calendar.store';
 import { CalendarService } from '../services/calendar.service';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
 import { TaskService } from '../../../core/services/api/task.service';
-import { TaskSummary } from '../../../core/models';
+import { HabitService } from '../../../core/services/api/habit.service';
+import { HabitOccurrence, TaskSummary } from '../../../core/models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { signal } from '@angular/core';
 
@@ -47,11 +48,14 @@ function mockService() {
 describe('CalendarStore', () => {
   let store: CalendarStore;
   let service: ReturnType<typeof mockService>;
+  let habitService: { occurrences: ReturnType<typeof vi.fn>; setDay: ReturnType<typeof vi.fn> };
   let taskService: { byDueDate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     localStorage.removeItem('calendar_show_tasks');
     localStorage.removeItem('calendar_area');
+    localStorage.removeItem('calendar_show_untimed_habits');
+    habitService = { occurrences: vi.fn(() => of([])), setDay: vi.fn(() => of({})) };
     service = mockService();
     taskService = { byDueDate: vi.fn(() => of([])) };
     TestBed.configureTestingModule({
@@ -59,6 +63,7 @@ describe('CalendarStore', () => {
         CalendarStore,
         { provide: CalendarService, useValue: service },
         { provide: TaskService, useValue: taskService },
+        { provide: HabitService, useValue: habitService },
         { provide: AreasStore, useValue: areasStub() },
       ],
     });
@@ -145,6 +150,55 @@ describe('CalendarStore', () => {
     await store.requestSync();
     expect(service.requestSync).toHaveBeenCalled();
     expect(service.listCalendars).toHaveBeenCalled();
+  });
+
+  /** habitos-con-hora 2.4 (specs/calendar-integration «Hábitos en la vista Calendario»). */
+  describe('hábitos', () => {
+    const gym: HabitOccurrence = { habitId: 'gym', name: 'Gimnasio', icon: null, color: null, day: '2026-12-14', startTime: '18:00', durationMinutes: 60, done: false, canMark: true };
+    const read: HabitOccurrence = { ...gym, habitId: 'read', name: 'Leer', startTime: null, durationMinutes: null };
+    const load = () => store.loadEvents(new Date(2026, 11, 14), new Date(2026, 11, 21));
+    const names = () => store.visibleHabits().map((h) => h.name);
+
+    beforeEach(() => {
+      service.listEvents.mockReturnValue(of({ isSuccess: true, isFailure: false, value: { events: [mockEvent()] } }));
+      habitService.occurrences.mockReturnValue(of([gym, read]));
+    });
+
+    it('pide los del rango visible; los que no tienen hora solo se ven al pedirlo, y se recuerda', async () => {
+      await load();
+      expect(habitService.occurrences).toHaveBeenCalledWith('2026-12-14', '2026-12-20');
+      expect(names()).toEqual(['Gimnasio']);
+      store.setShowUntimedHabits(true);
+      expect(names()).toEqual(['Gimnasio', 'Leer']);
+      expect(localStorage.getItem('calendar_show_untimed_habits')).toBe('true');
+    });
+
+    it('con un ámbito elegido no se ve ninguno', async () => {
+      await load();
+      store.setArea('work');
+      expect(names()).toEqual([]);
+    });
+
+    it('si falla la consulta conserva los últimos y carga los eventos', async () => {
+      await load();
+      habitService.occurrences.mockReturnValue(throwError(() => new Error('network')));
+      await load();
+      expect(names()).toEqual(['Gimnasio']);
+      expect(store.events().length).toBe(1);
+    });
+
+    it('marcar cambia solo ese día sin recargar; si falla, lo deja como estaba', async () => {
+      habitService.occurrences.mockReturnValue(of([gym, { ...gym, day: '2026-12-16' }]));
+      await load();
+      await store.markHabit(gym, true);
+      expect(habitService.setDay).toHaveBeenCalledWith('gym', '2026-12-14', true);
+      expect(store.habits().map((h) => h.done)).toEqual([true, false]);
+      expect(habitService.occurrences).toHaveBeenCalledOnce();
+
+      habitService.setDay.mockReturnValue(throwError(() => new Error('network')));
+      await expect(store.markHabit(gym, false)).rejects.toThrow('No se pudo marcar el hábito.');
+      expect(store.habits()[0].done).toBe(true);
+    });
   });
 
   /** specs/tareas «Tareas con fecha límite en la vista Calendario». */

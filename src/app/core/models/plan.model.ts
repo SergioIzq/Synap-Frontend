@@ -17,6 +17,15 @@ export interface PlanUnplaced {
   durationAssumed: boolean;
 }
 
+/** Un hábito con hora que ocupa tiempo ese día. Instantes UTC sin zona. */
+export interface PlanHabit {
+  id: string;
+  name: string;
+  color?: string | null;
+  startUtc: string;
+  endUtc: string;
+}
+
 /** GET /api/plan. */
 export interface DayPlan {
   /** «yyyy-MM-dd». */
@@ -26,6 +35,8 @@ export interface DayPlan {
   /** Cuántas quedan fuera por tener ya tiempo reservado, ese día u otro antes de vencer. */
   alreadyReserved: number;
   events: TodayEvent[];
+  /** Opcional para una API anterior a los hábitos con hora. */
+  habits?: PlanHabit[];
   /** null si no hay ningún calendario conectado. */
   calendar: TodayCalendarState | null;
 }

@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
-import { CalendarViewComponent, toFcEvent, toFcTask } from './calendar-view.component';
-import { TaskSummary, areaTone } from '../../../core/models';
+import { CalendarViewComponent, toFcEvent, toFcHabit, toFcTask } from './calendar-view.component';
+import { HabitOccurrence, TaskSummary, areaTone } from '../../../core/models';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
@@ -39,6 +39,10 @@ function makeStoreSpy(cals: CalendarDto[], events: CalendarEventDto[] = []) {
     visibleEvents: computed(() => events),
     visibleTasks: computed(() => [] as TaskSummary[]),
     showTasks: signal(true).asReadonly(),
+    visibleHabits: signal<HabitOccurrence[]>([]),
+    showUntimedHabits: signal(false).asReadonly(),
+    setShowUntimedHabits: vi.fn(),
+    markHabit: vi.fn(),
     hasCalendar: computed(() => cals.length > 0),
     area: signal('all').asReadonly(),
     hiddenCalendars: signal(new Set<string>()).asReadonly(),
@@ -183,6 +187,51 @@ describe('CalendarViewComponent', () => {
       expect(await labels(event({ block }))).toEqual(['Abrir tarea', 'Mover', 'Quitar']);
       expect(await labels(event({ recurring: true, block: { ...block, movable: false } }))).toEqual(['Abrir tarea']);
       expect(await labels(event())).toEqual([]);
+    });
+  });
+
+  /** habitos-con-hora 2.4 y 2.5. */
+  describe('hábitos', () => {
+    const gym: HabitOccurrence = { habitId: 'gym', name: 'Gimnasio', icon: null, color: 'sky', day: '2027-01-14', startTime: '18:00', durationMinutes: 60, done: false, canMark: true };
+
+    it('con hora va en su franja y sin ella es de todo el día; no se arrastra', () => {
+      expect(toFcHabit(gym)).toMatchObject({
+        start: new Date(2027, 0, 14, 18).toISOString(), end: new Date(2027, 0, 14, 19).toISOString(), allDay: false, editable: false, classNames: ['synap-habit'],
+      });
+      expect(toFcHabit({ ...gym, startTime: null, durationMinutes: null, done: true })).toMatchObject({
+        start: '2027-01-14', allDay: true, editable: false, classNames: ['synap-habit', 'synap-habit--done'],
+      });
+    });
+
+    it('el panel lo describe, lo marca y, si falla, lo dice; un día que no se admite no ofrece marcarlo', async () => {
+      const store = makeStoreSpy([calendarStub()]);
+      store.visibleHabits.set([gym]);
+      TestBed.configureTestingModule({
+        imports: [CalendarViewComponent],
+        providers: [provideRouter([]), { provide: CalendarStore, useValue: store }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
+      });
+      const fixture = TestBed.createComponent(CalendarViewComponent);
+      vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
+      const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+      const panel = () => (fixture.nativeElement as HTMLElement).querySelector('.event-panel')!;
+      const button = (label: string) => Array.from(panel().querySelectorAll('button')).find((b) => b.textContent!.trim() === label);
+
+      fixture.componentInstance['habitKey'].set({ habitId: 'gym', day: gym.day });
+      await settle();
+      expect(panel().textContent).toMatch(/Gimnasio.*14 de enero de 2027 · 18:00 a 19:00.*sin cumplir/s);
+
+      store.markHabit.mockRejectedValueOnce(new Error('No se pudo marcar el hábito.'));
+      button('Marcar como cumplido')!.click();
+      await settle();
+      expect(store.markHabit).toHaveBeenCalledWith(gym, true);
+      expect(panel().querySelector('[role=alert]')!.textContent).toContain('No se pudo marcar');
+      expect(panel().textContent).toContain('sin cumplir');
+
+      store.visibleHabits.set([{ ...gym, done: true, canMark: false }]);
+      await settle();
+      expect(panel().textContent).toContain('Hábito, cumplido');
+      expect(button('Desmarcar')).toBeUndefined();
+      expect(button('Ver hábitos')).toBeDefined();
     });
   });
 

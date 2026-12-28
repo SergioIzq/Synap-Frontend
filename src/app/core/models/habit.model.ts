@@ -1,5 +1,12 @@
+/** La hora de reloj de un hábito, igual todos sus días: las dos o ninguna (habitos-con-hora design.md D2). */
+export interface HabitTime {
+  /** «HH:mm». */
+  startTime: string | null;
+  durationMinutes: number | null;
+}
+
 /** Un hábito de GET /api/habits (specs/habitos, habitos design.md D3). */
-export interface Habit {
+export interface Habit extends HabitTime {
   id: string;
   name: string;
   /** Nombre de PrimeIcons sin `pi-`, de la misma paleta que los elementos. */
@@ -27,8 +34,21 @@ export interface HabitsView {
   items: Habit[];
 }
 
+/** Un día de un hábito activo, de GET /api/habits/occurrences. */
+export interface HabitOccurrence extends HabitTime {
+  habitId: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  /** «yyyy-MM-dd». */
+  day: string;
+  done: boolean;
+  /** Si la API admite marcarlo o desmarcarlo. */
+  canMark: boolean;
+}
+
 /** Alta y edición; `days` null es diario. */
-export interface HabitInput {
+export interface HabitInput extends HabitTime {
   name: string;
   icon: string | null;
   color: string | null;
@@ -54,6 +74,27 @@ export const WEEK_DAYS: readonly { value: number; short: string; label: string }
 export function habitFrequencyLabel(habit: Pick<Habit, 'frequency' | 'days'>): string {
   if (habit.frequency === 'daily') return 'Todos los días';
   return WEEK_DAYS.filter((d) => habit.days.includes(d.value)).map((d) => d.short).join(', ');
+}
+
+/** «18:00 a 19:00», o vacío si no tiene hora. */
+export function habitTimeLabel({ startTime, durationMinutes }: Partial<HabitTime>): string {
+  if (!startTime || !durationMinutes) return '';
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const end = hours * 60 + minutes + durationMinutes;
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return `${startTime} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+}
+
+/** El rato que ocupa ese día en la zona del navegador, siempre a su hora de reloj; null si no tiene hora. */
+export function habitRange(day: string, { startTime, durationMinutes }: Partial<HabitTime>): { start: Date; end: Date } | null {
+  if (!startTime || !durationMinutes) return null;
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const at = (minute: number) => {
+    const date = parseDay(day);
+    date.setHours(hours, minute);
+    return date;
+  };
+  return { start: at(minutes), end: at(minutes + durationMinutes) };
 }
 
 /** Un «yyyy-MM-dd» como fecha local, sin desfase de zona. */

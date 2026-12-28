@@ -1,8 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ConfirmationService } from 'primeng/api';
-import { of } from 'rxjs';
-import { Habit } from '../../../core/models';
+import { of, throwError } from 'rxjs';
+import { Habit, HabitInput } from '../../../core/models';
 import { HabitService } from '../../../core/services/api/habit.service';
+import { HabitDialogComponent } from '../components/habit-dialog.component';
 import { HabitsPage } from './habits.page';
 
 // Lunes 28 de diciembre de 2026.
@@ -14,6 +17,8 @@ const habit = (over: Partial<Habit> = {}): Habit => ({
   icon: null,
   color: 'sky',
   frequency: 'weekdays',
+  startTime: null,
+  durationMinutes: null,
   days: [1, 3, 5],
   createdOn: today,
   archivedAt: null,
@@ -44,6 +49,7 @@ describe('HabitsPage', () => {
         }),
       ),
       delete: vi.fn(() => of(undefined)),
+      update: vi.fn((_id: string, input: HabitInput) => of({ ...item, ...input, days: input.days ?? item.days })),
     };
     TestBed.configureTestingModule({ providers: [ConfirmationService, { provide: HabitService, useValue: service }] });
     const fixture = TestBed.createComponent(HabitsPage);
@@ -114,6 +120,58 @@ describe('HabitsPage', () => {
     card.querySelector<HTMLButtonElement>('details button[title*="25 de diciembre"]')!.click();
 
     expect(service['setDay']).toHaveBeenCalledWith('h1', '2026-12-25', true);
+  });
+
+  /** habitos-con-hora 2.2. */
+  describe('hora', () => {
+    async function openEdit(item: Habit) {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      const page = await render(item);
+      const settle = async () => {
+        page.fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve));
+        await page.fixture.whenStable();
+        page.fixture.detectChanges();
+      };
+      page.el.querySelector<HTMLButtonElement>('button[aria-label="Acciones de Gimnasio"]')!.click();
+      await settle();
+      document.querySelector<HTMLElement>('.p-menu-item-link')!.click();
+      await settle();
+      const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('.p-dialog button')).find((b) => b.textContent!.trim() === label);
+      const press = async (label: string) => { button(label)!.click(); await settle(); };
+      return { ...page, settle, button, press };
+    }
+
+    it('al añadirla propone 1 hora y no deja guardar hasta elegir cuándo empieza', async () => {
+      const { fixture, card, settle, button, press } = await openEdit(habit());
+      await press('Añadir hora');
+      expect(button('Guardar')!.disabled).toBe(true);
+
+      fixture.debugElement.query(By.directive(HabitDialogComponent)).componentInstance['startTime'].set('18:00');
+      await settle();
+      await press('Guardar');
+
+      expect(service['update']).toHaveBeenCalledWith('h1', expect.objectContaining({ startTime: '18:00', durationMinutes: 60 }));
+      expect(card.querySelector('.freq')!.textContent).toContain('18:00 a 19:00');
+    });
+
+    it('si el servidor la rechaza, el diálogo sigue abierto con su mensaje', async () => {
+      const { press } = await openEdit(habit({ startTime: '23:30', durationMinutes: 60 }));
+      service['update'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { error: { message: 'El hábito tiene que terminar el mismo día.' } } })));
+      await press('Guardar');
+
+      expect(document.querySelector('.p-dialog [role=alert]')!.textContent).toContain('El hábito tiene que terminar el mismo día.');
+    });
+
+    it('al quitarla guarda el hábito sin hora', async () => {
+      const { card, press } = await openEdit(habit({ startTime: '18:00', durationMinutes: 90 }));
+      expect(card.querySelector('.freq')!.textContent).toContain('18:00 a 19:30');
+      await press('Quitar la hora');
+      await press('Guardar');
+
+      expect(service['update']).toHaveBeenCalledWith('h1', expect.objectContaining({ startTime: null, durationMinutes: null }));
+      expect(card.querySelector('.freq')!.textContent).not.toContain('18:00');
+    });
   });
 
   it('borrar desde el menú pide confirmación antes', async () => {

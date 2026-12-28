@@ -1,4 +1,4 @@
-import { Habit, canMarkHabitDay, habitDayState, habitFrequencyLabel, habitGridWeeks } from './habit.model';
+import { Habit, canMarkHabitDay, habitDayState, habitFrequencyLabel, habitGridWeeks, habitRange, habitTimeLabel } from './habit.model';
 
 const habit = (over: Partial<Habit> = {}): Habit => ({
   id: 'h1',
@@ -6,6 +6,8 @@ const habit = (over: Partial<Habit> = {}): Habit => ({
   icon: null,
   color: null,
   frequency: 'weekdays',
+  startTime: null,
+  durationMinutes: null,
   days: [1, 3, 5],
   createdOn: '2026-12-01',
   archivedAt: null,
@@ -23,6 +25,20 @@ const today = '2026-12-17';
 
 /** habitos 2.3 - la cuadrícula aplica las mismas reglas que la API (specs/habitos). */
 describe('habit.model', () => {
+  it('la hora va de principio a fin, también hasta medianoche, y sin hora no dice nada', () => {
+    expect(habitTimeLabel({ startTime: '18:00', durationMinutes: 60 })).toBe('18:00 a 19:00');
+    expect(habitTimeLabel({ startTime: '22:30', durationMinutes: 90 })).toBe('22:30 a 00:00');
+    expect(habitTimeLabel({ startTime: null, durationMinutes: null })).toBe('');
+    expect(habitRange(today, {})).toBeNull();
+  });
+
+  it('conserva la hora de reloj en los días de cambio de hora', () => {
+    for (const day of ['2026-03-28', '2026-03-29', '2026-10-25']) {
+      const { start, end } = habitRange(day, { startTime: '18:00', durationMinutes: 60 })!;
+      expect([start.getHours(), end.getHours(), start.getDate()]).toEqual([18, 19, Number(day.slice(8))]);
+    }
+  });
+
   it('un hábito antiguo tiene 8 semanas de lunes a domingo que terminan en la de hoy', () => {
     const weeks = habitGridWeeks(today, '2025-12-01');
 

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, WritableSignal, computed, inject, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Observable, Subscription, catchError, concat, debounceTime, firstValueFrom, map, of, switchMap, timeout } from 'rxjs';
+import { Observable, Subscription, catchError, combineLatest, concat, debounceTime, firstValueFrom, map, of, switchMap, timeout } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
-import { FirstSlot, PlanSlot, TodayCalendarState, todayIso } from '../../../core/models';
+import { FirstSlot, PlanSlot, TodayCalendarState, formatDay, todayIso } from '../../../core/models';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { formatDateTime, parseApiDate } from '../../../core/utils/dates';
@@ -16,9 +17,9 @@ import { DatePickerComponent } from '../../../shared/components/date-picker.comp
 import { TimePickerComponent } from '../../../shared/components/time-picker.component';
 import { AreasStore } from '../../areas/store/areas.store';
 import { calendarStaleNotice, clock } from '../../today/day-thread';
-import { CalendarEventDto, TimeBlock } from '../services/calendar.models';
+import { TimeBlock } from '../services/calendar.models';
 import { CalendarService } from '../services/calendar.service';
-import { TimeRange, durationOptions, nextHalfHour, overlapping, proposedCalendar, rememberCalendar, toInputs, toRange } from '../services/time-blocks';
+import { BusyItem, TimeRange, durationOptions, nextHalfHour, overlapping, overlappingHabits, proposedCalendar, rememberCalendar, toInputs, toRange } from '../services/time-blocks';
 import { CalendarStore } from '../store/calendar.store';
 
 type MovedBlock = Pick<TimeBlock, 'eventId' | 'calendarName' | 'start' | 'end'>;
@@ -37,12 +38,14 @@ export interface ReservedTask {
 /** Con qué coincide un rato y el hueco que hay al terminar, si se ha encontrado. */
 interface Conflict {
   range: TimeRange;
-  events: CalendarEventDto[];
+  events: BusyItem[];
   next: PlanSlot | null;
 }
 
 /** Lo que se espera a una búsqueda o a la comprobación al reservar antes de seguir sin ella. */
 const WAIT_MS = 6_000;
+/** Menos que lo anterior: sin los hábitos a tiempo se avisa igualmente de los eventos. */
+const HABITS_WAIT_MS = 3_000;
 
 /**
  * Reservar tiempo para una tarea o mover un bloque ya reservado (specs/bloques-de-tiempo). Se abre
@@ -151,6 +154,7 @@ const WAIT_MS = 6_000;
 export class TimeBlockDialogComponent {
   private readonly service = inject(CalendarService);
   private readonly plan = inject(PlanService);
+  private readonly habits = inject(HabitService);
   private readonly store = inject(CalendarStore);
   private readonly areas = inject(AreasStore);
   private readonly notifications = inject(NotificationService);
@@ -231,7 +235,7 @@ export class TimeBlockDialogComponent {
         debounceTime(250),
         switchMap(({ range }) =>
           range
-            ? this.eventsAt(range).pipe(
+            ? this.busyAt(range).pipe(
                 switchMap((events) => this.withNext(range, events)),
                 // Es solo un aviso: si la consulta falla, no se muestra.
                 catchError(() => of(null)),
@@ -294,14 +298,23 @@ export class TimeBlockDialogComponent {
       });
   }
 
-  private eventsAt(range: TimeRange): Observable<CalendarEventDto[]> {
-    return this.service
+  /** Los eventos y los hábitos con hora que coinciden. Si los hábitos no se pueden leer, solo los eventos. */
+  private busyAt(range: TimeRange): Observable<BusyItem[]> {
+    const events = this.service
       .listEvents(range.start, range.end)
-      .pipe(map((res) => overlapping(res.value?.events ?? [], range, this.moving()?.eventId ?? null)));
+      .pipe(map((res): BusyItem[] => overlapping(res.value?.events ?? [], range, this.moving()?.eventId ?? null)));
+    const habits = this.habits.occurrences(formatDay(range.start), formatDay(range.end)).pipe(
+      timeout(HABITS_WAIT_MS),
+      map((days) => overlappingHabits(days, range)),
+      catchError(() => of<BusyItem[]>([])),
+    );
+    return combineLatest([events, habits]).pipe(
+      map((found) => found.flat().sort((a, b) => Date.parse(a.start) - Date.parse(b.start))),
+    );
   }
 
   /** La coincidencia se enseña enseguida, y el hueco que queda al terminar la última, cuando llega. */
-  private withNext(range: TimeRange, events: CalendarEventDto[]): Observable<Conflict | null> {
+  private withNext(range: TimeRange, events: BusyItem[]): Observable<Conflict | null> {
     if (events.length === 0) return of(null);
     const conflict: Conflict = { range, events, next: null };
     const next = this.plan
@@ -428,8 +441,8 @@ export class TimeBlockDialogComponent {
   private async hasNewOverlap(range: TimeRange): Promise<boolean> {
     const session = this.session;
     try {
-      const events = await firstValueFrom(this.eventsAt(range).pipe(timeout(WAIT_MS)));
-      const key = (event: CalendarEventDto) => `${event.calendarId}|${event.title}|${event.start}|${event.end}`;
+      const events = await firstValueFrom(this.busyAt(range).pipe(timeout(WAIT_MS)));
+      const key = (event: BusyItem) => `${event.calendarId}|${event.title}|${event.start}|${event.end}`;
       const shown = new Set(this.conflict()?.events.map(key));
       if (events.every((event) => shown.has(key(event)))) return false;
       if (session === this.session) {
