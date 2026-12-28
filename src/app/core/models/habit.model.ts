@@ -74,17 +74,17 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Estado de un día en la cuadrícula. */
-export type HabitDayState = 'done' | 'missed' | 'pending' | 'off' | 'future';
+export type HabitDayState = 'done' | 'missed' | 'pending' | 'off' | 'before' | 'future';
 
 /**
  * Cómo se pinta un día: cumplido, fallado (programado, pasado y sin marcar), pendiente (hoy sin
- * marcar), no programado o antes de crearlo, y futuro.
+ * marcar), no programado, anterior a su creación, y programado en el futuro.
  */
 export function habitDayState(habit: Habit, day: string, today: string): HabitDayState {
-  if (day > today) return 'future';
   if (habit.checks.includes(day)) return 'done';
-  const scheduled = day >= habit.createdOn && habit.days.includes(parseDay(day).getDay());
-  if (!scheduled) return 'off';
+  if (day < habit.createdOn) return 'before';
+  if (!habit.days.includes(parseDay(day).getDay())) return 'off';
+  if (day > today) return 'future';
   return day === today ? 'pending' : 'missed';
 }
 
@@ -99,11 +99,15 @@ export function canMarkHabitDay(habit: Habit, day: string, today: string): boole
   );
 }
 
-/** Las semanas de la cuadrícula, de lunes a domingo, terminando en la semana de hoy. */
-export function habitGridWeeks(today: string, weeks = HABIT_HISTORY_WEEKS): string[][] {
+/**
+ * Las semanas de un hábito, de lunes a domingo: desde la de su creación, como mucho las 8 últimas,
+ * hasta la de hoy, que siempre está.
+ */
+export function habitGridWeeks(today: string, createdOn: string): string[][] {
   const date = parseDay(today);
   const offsetToMonday = (date.getDay() + 6) % 7;
   const lastMonday = addDays(today, -offsetToMonday);
-  const firstMonday = addDays(lastMonday, -(weeks - 1) * 7);
-  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(firstMonday, w * 7 + d)));
+  return Array.from({ length: HABIT_HISTORY_WEEKS }, (_, w) => addDays(lastMonday, (w + 1 - HABIT_HISTORY_WEEKS) * 7))
+    .filter((monday) => monday === lastMonday || addDays(monday, 6) >= createdOn)
+    .map((monday) => Array.from({ length: 7 }, (_, d) => addDays(monday, d)));
 }
