@@ -28,7 +28,7 @@ import { CalendarStore } from '../store/calendar.store';
 import { ALL_AREAS, CalendarAreaFilter, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
-import { TaskSummary, areaTone, isOverdue, todayIso } from '../../../core/models';
+import { HabitOccurrence, TaskSummary, areaTone, habitRange, habitTimeLabel, isOverdue, parseDay, todayIso } from '../../../core/models';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { TimeBlockDialogComponent } from './time-block-dialog.component';
@@ -228,6 +228,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             <p-toggleswitch [ngModel]="store.showTasks()" (ngModelChange)="store.setShowTasks($event)" inputId="show-tasks" />
             Mostrar tareas
           </label>
+          <label class="tasks-switch">
+            <p-toggleswitch [ngModel]="store.showUntimedHabits()" (ngModelChange)="store.setShowUntimedHabits($event)" inputId="show-untimed-habits" />
+            Mostrar hábitos sin hora
+          </label>
           @for (cal of enabledCalendars(); track cal.id) {
             <button
               type="button"
@@ -282,6 +286,27 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
         </div>
       }
 
+      @if (selectedHabit(); as habit) {
+        <div class="event-panel" role="dialog" aria-label="Detalle del hábito">
+          <div class="panel-head">
+            <h4>{{ habit.name }}</h4>
+            <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="habitKey.set(null)" />
+          </div>
+          <p class="meta"><i class="pi pi-clock"></i> {{ formatHabitDate(habit) }}</p>
+          <p class="meta" role="status"><i [class]="habit.done ? 'pi pi-check-circle' : 'pi pi-circle'"></i> Hábito, {{ habit.done ? 'cumplido' : 'sin cumplir' }}</p>
+          @if (habitError(); as message) {
+            <p class="desc" role="alert">{{ message }}</p>
+          }
+          <div class="actions">
+            @if (habit.canMark) {
+              <p-button [label]="habit.done ? 'Desmarcar' : 'Marcar como cumplido'" [icon]="habit.done ? 'pi pi-undo' : 'pi pi-check'" size="small"
+                [outlined]="habit.done" (onClick)="toggleHabit(habit)" />
+            }
+            <p-button label="Ver hábitos" icon="pi pi-chart-line" size="small" severity="secondary" [outlined]="true" routerLink="/app/habitos" />
+          </div>
+        </div>
+      }
+
       <app-time-block-dialog (changed)="blocksChanged()" />
     </div>
   `,
@@ -306,6 +331,14 @@ export class CalendarViewComponent implements OnDestroy {
   protected readonly currentView = signal<ViewType | ''>('');
   protected readonly rangeTitle = signal('');
   protected readonly selectedEvent = signal<CalendarEventDto | null>(null);
+  protected readonly habitKey = signal<{ habitId: string; day: string } | null>(null);
+  protected readonly habitError = signal<string | null>(null);
+  private markingHabit = false;
+  /** Sale del store, así que cambia al marcarlo. */
+  protected readonly selectedHabit = computed(() => {
+    const key = this.habitKey();
+    return key ? (this.store.visibleHabits().find((h) => h.habitId === key.habitId && h.day === key.day) ?? null) : null;
+  });
 
   protected readonly viewOptions: { label: string; value: ViewType }[] = [
     { label: 'Día', value: 'timeGridDay' },
@@ -354,15 +387,17 @@ export class CalendarViewComponent implements OnDestroy {
       });
     });
 
-    // Dos fuentes: los eventos de los calendarios y las tareas con fecha límite (design.md D9).
+    // Tres fuentes: los eventos de los calendarios, las tareas con fecha límite y los hábitos.
     effect(() => {
       const events = this.store.visibleEvents();
       const tasks = this.store.visibleTasks();
+      const habits = this.store.visibleHabits();
       if (!this.fcReady() || !this.fc) return;
       const today = todayIso();
       this.fc.removeAllEventSources();
       this.fc.addEventSource(events.map(toFcEvent));
       this.fc.addEventSource(tasks.map((task) => toFcTask(task, today)));
+      this.fc.addEventSource(habits.map(toFcHabit));
     });
   }
 
@@ -404,6 +439,9 @@ export class CalendarViewComponent implements OnDestroy {
           void this.router.navigate(['/app/tareas', taskId]);
           return;
         }
+        const { habitId, day } = arg.event.extendedProps as { habitId?: string; day?: string };
+        this.habitError.set(null);
+        this.habitKey.set(habitId && day ? { habitId, day } : null);
         const ev = this.store.events().find((e) => e.id === arg.event.id) ?? null;
         this.selectedEvent.set(ev);
       },
@@ -479,6 +517,24 @@ export class CalendarViewComponent implements OnDestroy {
     await this.store.requestSync();
   }
 
+  /** El botón no se desactiva mientras guarda: perdería el foco del teclado. */
+  protected async toggleHabit(habit: HabitOccurrence): Promise<void> {
+    if (this.markingHabit) return;
+    this.markingHabit = true;
+    this.habitError.set(null);
+    try {
+      await this.store.markHabit(habit, !habit.done);
+    } catch (err) {
+      this.habitError.set((err as Error).message);
+    } finally {
+      this.markingHabit = false;
+    }
+  }
+
+  protected formatHabitDate(habit: HabitOccurrence): string {
+    return [parseDay(habit.day).toLocaleDateString('es-ES', { dateStyle: 'full' }), habitTimeLabel(habit)].filter(Boolean).join(' · ');
+  }
+
   protected formatEventDate(e: CalendarEventDto): string {
     if (e.allDay) {
       return e.date
@@ -531,6 +587,26 @@ export function toFcTask(task: TaskSummary, today: string): object {
     classNames,
     // El color viaja como variable CSS (eventDidMount) para el borde y el fondo suave.
     extendedProps: { taskId: task.id, taskColor: color },
+    display: 'block',
+  };
+}
+
+/** Un hábito en su franja, o de todo el día si no tiene hora. No se arrastra: su hora se cambia en «Hábitos». */
+export function toFcHabit(habit: HabitOccurrence): object {
+  const color = areaTone(habit.color) ?? 'var(--p-primary-color)';
+  const range = habitRange(habit.day, habit);
+  return {
+    id: `habit-${habit.habitId}-${habit.day}`,
+    title: habit.name,
+    ...(range ? { start: range.start.toISOString(), end: range.end.toISOString(), allDay: false } : { start: habit.day, allDay: true }),
+    editable: false,
+    startEditable: false,
+    durationEditable: false,
+    backgroundColor: 'transparent',
+    borderColor: color,
+    textColor: 'inherit',
+    classNames: ['synap-habit', ...(habit.done ? ['synap-habit--done'] : [])],
+    extendedProps: { habitId: habit.habitId, day: habit.day, taskColor: color },
     display: 'block',
   };
 }

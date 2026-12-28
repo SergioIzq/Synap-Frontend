@@ -11,6 +11,8 @@ const habit = (id: string, over: Partial<Habit> = {}): Habit => ({
   icon: null,
   color: null,
   frequency: 'daily',
+  startTime: null,
+  durationMinutes: null,
   days: [0, 1, 2, 3, 4, 5, 6],
   createdOn: '2026-12-01',
   archivedAt: null,
@@ -69,8 +71,8 @@ describe('HabitsStore', () => {
   it('crear añade al final y editar sustituye', async () => {
     await store.load();
 
-    await store.create({ name: 'Meditar', icon: null, color: null, days: null });
-    await store.update('h1', { name: 'Leer', icon: null, color: null, days: null });
+    await store.create({ name: 'Meditar', icon: null, color: null, days: null, startTime: null, durationMinutes: null });
+    await store.update('h1', { name: 'Leer', icon: null, color: null, days: null, startTime: null, durationMinutes: null });
 
     expect(store.habits().map((h) => h.id)).toEqual(['h1', 'h2', 'h3']);
     expect(store.habits()[0].name).toBe('Leer');
@@ -79,7 +81,7 @@ describe('HabitsStore', () => {
   it('un alta rechazada lanza el mensaje de la API', async () => {
     service['create'].mockReturnValue(throwError(() => apiError('Elige al menos un día de la semana.')));
 
-    await expect(store.create({ name: 'X', icon: null, color: null, days: [] })).rejects.toThrow('Elige al menos un día de la semana.');
+    await expect(store.create({ name: 'X', icon: null, color: null, days: [], startTime: null, durationMinutes: null })).rejects.toThrow('Elige al menos un día de la semana.');
   });
 
   it('archivar lo pasa a archivados, restaurar lo devuelve y borrar lo quita', async () => {

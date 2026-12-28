@@ -1,4 +1,4 @@
-import { TodayEvent, TodayReminder, TodayView } from '../../core/models';
+import { TodayEvent, TodayHabit, TodayReminder, TodayView } from '../../core/models';
 import { MIN_WIDTH, buildDayThread, daySummary } from './day-thread';
 
 const DAY = '2026-12-22';
@@ -12,7 +12,8 @@ const event = (startUtc: string, endUtc: string, over: Partial<TodayEvent> = {})
   areaId: null, areaName: null, ...over,
 });
 const reminder = (dueAt: string): TodayReminder => ({ id: 'r', text: 'Llamar', dueAt, noteTitle: null });
-const build = (events: TodayEvent[], reminders: TodayReminder[] = [], now = at(13, 35)) => buildDayThread(events, reminders, DAY, now);
+const build = (events: TodayEvent[], reminders: TodayReminder[] = [], now = at(13, 35), habits: TodayHabit[] = []) =>
+  buildDayThread(events, reminders, habits, DAY, now);
 
 describe('buildDayThread', () => {
   it('cubre de 8 a 22 y sitúa cada evento y la hora actual', () => {
@@ -70,6 +71,19 @@ describe('buildDayThread', () => {
     expect(thread.items[0].barWidth).toBe(0);
   });
 
+  it('sitúa los hábitos con hora, y solo están hechos si se han cumplido', () => {
+    const habit = (over: Partial<TodayHabit>): TodayHabit => ({ id: 'h', name: 'Gimnasio', icon: null, color: null, doneToday: false, currentStreak: 0, ...over });
+    const thread = build([event(utc(16), utc(17))], [], at(21), [
+      habit({ startTime: '18:00', durationMinutes: 60 }),
+      habit({ name: 'Correr', startTime: '07:00', durationMinutes: 30, doneToday: true }),
+      habit({ name: 'Leer' }),
+    ]);
+    expect(thread.items.map((i) => [i.kind, i.title, i.time, i.done])).toEqual([
+      ['habit', 'Correr', '07:00 a 07:30', true], ['event', 'Reunión', '16:00 a 17:00', true], ['habit', 'Gimnasio', '18:00 a 19:00', false],
+    ]);
+    expect(thread.hours[0].label).toBe('7');
+  });
+
   it('sin hora actual si la vista es de otro día', () => {
     expect(build([], [], new Date(2026, 11, 23, 0, 5)).now).toBeNull();
   });
@@ -79,7 +93,7 @@ describe('buildDayThread', () => {
     for (const [month, date, day] of [[3, 29, '2026-03-29'], [10, 25, '2026-10-25']] as const) {
       const thread = buildDayThread(
         [event(utc(1, 0, date, month), utc(4, 0, date, month)), event(utc(23, 0, date, month), utc(0, 0, date + 1, month))],
-        [], day, new Date(2026, month - 1, date, 12),
+        [], [], day, new Date(2026, month - 1, date, 12),
       );
       const [night, last] = thread.items;
       expect(night.time).toBe('01:00 a 04:00');

@@ -28,6 +28,9 @@ import { buildDayThread, clock } from '../day-thread';
     .bar { width: 2.75rem; height: 0.5rem; margin-bottom: 0.35rem; border-radius: var(--synap-radius-pill); background: var(--color, var(--p-text-muted-color)); }
     .reminder .bar { display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; background: var(--p-text-color); color: var(--p-content-background); }
     .reminder .bar i { font-size: var(--synap-text-xs); }
+    /* Un hábito es un hueco por rellenar: hueco hasta cumplirlo. */
+    .habit .bar { box-sizing: border-box; background: none; border: 2px solid var(--color, var(--p-primary-color)); }
+    .habit.done .bar { background: var(--color, var(--p-primary-color)); }
     .title { display: block; font-size: var(--synap-text-md); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
     .time, .detail { display: block; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); overflow-wrap: anywhere; }
     .detail { font-size: var(--synap-text-xs); }
@@ -79,15 +82,15 @@ import { buildDayThread, clock } from '../day-thread';
         <div class="line"></div>
         @if (thread().now; as past) { <div class="line past" [style.width.%]="past"></div> }
 
-        <ol class="thread" aria-label="Eventos y recordatorios de hoy">
+        <ol class="thread" aria-label="Eventos, recordatorios y hábitos de hoy">
           @for (item of thread().items; track $index) {
             @if ($index === nowIndex()) { <ng-container [ngTemplateOutlet]="nowMark" /> }
-            <li class="item" [class.reminder]="item.kind === 'reminder'" [class.done]="item.done" [class.end]="item.barLeft > 1" [class.tail]="item.barLeft > 80"
+            <li class="item" [class.reminder]="item.kind === 'reminder'" [class.habit]="item.kind === 'habit'" [class.done]="item.done" [class.end]="item.barLeft > 1" [class.tail]="item.barLeft > 80"
               [style.--color]="item.color" [style.--lane]="item.lane + 1" [style.--left]="item.left + '%'" [style.--width]="item.width + '%'"
               [style.--bar-left]="item.barLeft / 100" [style.--bar-width]="item.barWidth / 100">
               <div class="bar" aria-hidden="true">@if (item.kind === 'reminder') { <i class="pi pi-bell"></i> }</div>
               <strong class="title">{{ item.title }}</strong>
-              <span class="time">{{ item.kind === 'reminder' ? 'Aviso a las ' + item.time : item.time }}@if (item.done) { <span class="sr-only">, terminado</span> }</span>
+              <span class="time">{{ prefix[item.kind] }}{{ item.time }}@if (item.done) { @if (item.kind === 'habit') {, cumplido} @else { <span class="sr-only">, terminado</span> } }</span>
               @for (detail of item.details; track $index) { <span class="detail">{{ detail }}</span> }
             </li>
           }
@@ -112,9 +115,12 @@ export class DayThreadComponent {
   readonly view = input.required<TodayView>();
   readonly now = input.required<Date>();
 
+  /** Lo distingue también sin ver el color ni la forma. */
+  protected readonly prefix = { event: '', reminder: 'Aviso a las ', habit: 'Hábito, ' };
+
   protected readonly thread = computed(() => {
     const view = this.view();
-    return buildDayThread(view.events.items, view.reminders.items, view.date, this.now());
+    return buildDayThread(view.events.items, view.reminders.items, view.habits?.items ?? [], view.date, this.now());
   });
 
   /** Antes de qué elemento va la hora actual en la lista; -1 si la vista es de otro día. */

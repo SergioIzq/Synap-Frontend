@@ -1,3 +1,4 @@
+import { HabitTime } from './habit.model';
 import { TaskSummary } from './task.model';
 
 /** Una sección de «Hoy»: lo que se enseña y cuántos hay en total (vista-hoy design.md D1). */
@@ -48,8 +49,8 @@ export interface TodayResurfacedNote {
   anchorTitle: string | null;
 }
 
-/** Un hábito programado hoy (specs/vista-hoy). */
-export interface TodayHabit {
+/** Un hábito programado hoy (specs/vista-hoy). Sin hora, la API no la envía. */
+export interface TodayHabit extends Partial<HabitTime> {
   id: string;
   name: string;
   icon: string | null;

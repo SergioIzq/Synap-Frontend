@@ -16,6 +16,7 @@ import {
   describeRecurrence,
   durationLabel,
   formatDueDate,
+  habitTimeLabel,
   hasMoney,
 } from '../../../core/models';
 import { AreasStore } from '../../areas/store/areas.store';
@@ -148,7 +149,7 @@ interface TaskSectionView {
           </div>
           @if (visibleMoney(); as money) { <app-today-money [money]="money" /> }
         } @else {
-          @if (view.events.total || view.reminders.total) {
+          @if (view.events.total || view.reminders.total || hasTimedHabits()) {
             <app-day-thread [view]="view" [now]="now()" />
           }
 
@@ -206,7 +207,7 @@ interface TaskSectionView {
                           <button type="button" class="habit" role="checkbox" [attr.aria-checked]="habit.doneToday" [style.--color]="tone(habit.color)"
                             [disabled]="store.busy().has(habit.id)" (click)="store.toggleHabit(habit.id, !habit.doneToday)">
                             <span class="ring"><i [class]="habit.doneToday ? 'pi pi-check' : habitIcon(habit.icon)" aria-hidden="true"></i></span>
-                            <span><strong>{{ habit.name }}</strong><small>{{ streak(habit.currentStreak) }}</small></span>
+                            <span><strong>{{ habit.name }}</strong><small>@if (habitTime(habit); as time) {{{ time }} · }{{ streak(habit.currentStreak) }}</small></span>
                           </button>
                         </li>
                       }
@@ -308,6 +309,9 @@ export class TodayPage implements OnInit {
   });
 
   protected readonly staleNotice = computed(() => calendarStaleNotice(this.store.view()?.calendar ?? null));
+
+  protected readonly hasTimedHabits = computed(() => !!this.store.view()?.habits?.items.some((habit) => habit.startTime));
+  protected readonly habitTime = habitTimeLabel;
 
   protected habitIcon(icon: string | null): string {
     return icon ? areaIconClass(icon) : 'pi pi-check-circle';

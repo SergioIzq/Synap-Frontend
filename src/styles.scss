@@ -275,6 +275,22 @@ a {
   .synap-block .fc-list-event-title a::before { content: '⏱ '; }
   .synap-block--done .fc-event-title,
   .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
+
+  /* Hábitos: borde redondeado del color del hábito y un círculo, relleno al cumplirlo. */
+  .synap-habit {
+    background: color-mix(in srgb, var(--task-color) 10%, var(--p-content-background)) !important;
+    border: 2px solid var(--task-color) !important;
+    border-radius: 10px !important;
+    cursor: pointer;
+  }
+  .synap-habit .fc-event-main,
+  .synap-habit .fc-event-title,
+  .synap-habit .fc-list-event-title a { color: var(--p-text-color) !important; }
+  .synap-habit .fc-event-title::before,
+  .synap-habit .fc-list-event-title a::before { content: '○ '; content: '○ ' / 'Hábito: '; }
+  .synap-habit--done { background: color-mix(in srgb, var(--task-color) 32%, var(--p-content-background)) !important; }
+  .synap-habit--done .fc-event-title::before,
+  .synap-habit--done .fc-list-event-title a::before { content: '✔ '; content: '✔ ' / 'Hábito cumplido: '; }
   .fc-list-event-title { overflow-wrap: anywhere; }
 
   .fc-list-empty { background: transparent; color: var(--p-text-muted-color); }

@@ -9,6 +9,7 @@ import { CalendarDto, CalendarEventDto, TimeBlock } from '../services/calendar.m
 import { CalendarService } from '../services/calendar.service';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { durationOptions, nextHalfHour, overlapping, proposedCalendar, rememberCalendar, toRange } from '../services/time-blocks';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { CalendarStore } from '../store/calendar.store';
 import { TaskBlocksComponent } from './task-blocks.component';
@@ -129,6 +130,7 @@ describe('Bloques de tiempo', () => {
           { provide: ConfirmationService, useValue: { confirm } },
           { provide: CalendarService, useValue: service },
           { provide: PlanService, useValue: plan },
+          { provide: HabitService, useValue: { occurrences: () => of([]) } },
           { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
           { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
         ],

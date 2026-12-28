@@ -72,6 +72,21 @@ describe('PlanPage', () => {
 
   afterEach(() => fixture.destroy());
 
+  /** habitos-con-hora 2.6. */
+  it('muestra los hábitos en su hora, avisa si una tarea coincide y no los reserva', async () => {
+    await render(dayPlan({
+      items: [planItem('a', '18:30', '19:30'), planItem('b', '09:00', '10:00')],
+      habits: [{ id: 'h1', name: 'Gimnasio', color: 'sky', startUtc: utc('18:00'), endUtc: utc('19:00') }],
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows > li')).map((row) => row.textContent!.replace(/\s+/g, ' '));
+    expect(rows[1]).toMatch(/18:00 – 19:00.*Gimnasio.*Hábito/);
+    expect(rows[2]).toContain('Coincide con «Gimnasio»');
+
+    button('Reservar 2 bloques')!.click();
+    await settle();
+    expect(blocks.reserveBlock.mock.calls.map(([id]) => id)).toEqual(['b', 'a']);
+  });
+
   it('muestra eventos y tareas en orden de hora, distinguidos con texto', async () => {
     await render(dayPlan({
       items: [planItem('a', '09:00', '10:00', { durationAssumed: true }), planItem('b', '12:00', '12:45')],

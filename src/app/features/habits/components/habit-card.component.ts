@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MenuModule } from 'primeng/menu';
-import { Habit, areaIconClass, areaTone, habitFrequencyLabel, habitGridWeeks } from '../../../core/models';
+import { Habit, areaIconClass, areaTone, habitFrequencyLabel, habitGridWeeks, habitTimeLabel } from '../../../core/models';
 import { HabitsStore } from '../store/habits.store';
 import { HabitGridComponent } from './habit-grid.component';
 
@@ -88,7 +88,7 @@ export class HabitCardComponent {
 
   protected readonly icon = computed(() => (this.habit().icon ? areaIconClass(this.habit().icon) : 'pi pi-check-circle'));
   protected readonly color = computed(() => areaTone(this.habit().color));
-  protected readonly frequency = computed(() => habitFrequencyLabel(this.habit()));
+  protected readonly frequency = computed(() => [habitFrequencyLabel(this.habit()), habitTimeLabel(this.habit())].filter(Boolean).join(' · '));
 
   protected readonly menuItems = computed<MenuItem[]>(() => {
     const disabled = this.store.busy().has(this.habit().id);

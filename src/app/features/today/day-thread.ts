@@ -1,4 +1,4 @@
-import { TodayCalendarState, TodayEvent, TodayReminder, TodayView } from '../../core/models';
+import { TodayCalendarState, TodayEvent, TodayHabit, TodayReminder, TodayView, areaTone, habitRange, habitTimeLabel } from '../../core/models';
 import { formatDateTime, parseApiDate } from '../../core/utils/dates';
 
 /** La línea cubre al menos estas horas (specs/vista-hoy «Línea de tiempo del día»). */
@@ -8,13 +8,14 @@ const LAST_HOUR = 22;
 export const MIN_WIDTH = 14;
 
 export interface ThreadItem {
-  kind: 'event' | 'reminder';
+  kind: 'event' | 'reminder' | 'habit';
   title: string;
   time: string;
   /** Su calendario y su lugar, o la nota del recordatorio. */
   details: string[];
   color: string | null;
   start: number;
+  /** Ha terminado; un hábito, solo si está cumplido. */
   done: boolean;
   lane: number;
   /** El hueco del elemento, en % de la línea. */
@@ -46,7 +47,9 @@ export function clock(date: Date | number): string {
  * Coloca el día en la línea. Se mide en tiempo real y no en horas de reloj, así que un día de 23 o
  * de 25 horas también queda bien.
  */
-export function buildDayThread(events: readonly TodayEvent[], reminders: readonly TodayReminder[], day: string, now: Date): DayThread {
+export function buildDayThread(
+  events: readonly TodayEvent[], reminders: readonly TodayReminder[], habits: readonly TodayHabit[], day: string, now: Date,
+): DayThread {
   const [year, month, date] = day.split('-').map(Number);
   const at = (hour: number) => new Date(year, month - 1, date, hour).getTime();
   const dayStart = at(0);
@@ -82,6 +85,20 @@ export function buildDayThread(events: readonly TodayEvent[], reminders: readonl
         end: clip(due),
         done: due <= now.getTime(),
       };
+    }),
+    ...habits.flatMap((habit) => {
+      const range = habitRange(day, habit);
+      if (!range) return [];
+      return [{
+        kind: 'habit' as const,
+        title: habit.name,
+        time: habitTimeLabel(habit),
+        details: [],
+        color: areaTone(habit.color ?? null),
+        start: range.start.getTime(),
+        end: range.end.getTime(),
+        done: habit.doneToday,
+      }];
     }),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
 

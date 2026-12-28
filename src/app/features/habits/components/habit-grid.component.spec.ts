@@ -10,6 +10,8 @@ const habit: Habit = {
   icon: null,
   color: 'green',
   frequency: 'daily',
+  startTime: null,
+  durationMinutes: null,
   days: [0, 1, 2, 3, 4, 5, 6],
   createdOn: '2026-12-01',
   archivedAt: null,

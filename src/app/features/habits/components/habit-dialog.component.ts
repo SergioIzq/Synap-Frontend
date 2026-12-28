@@ -1,21 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, model, signal } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, model, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Button, ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { AREA_COLORS, AREA_ICONS, Habit, WEEK_DAYS, areaIconClass } from '../../../core/models';
+import { TimePickerComponent } from '../../../shared/components/time-picker.component';
+import { durationOptions } from '../../calendar/services/time-blocks';
 import { HabitsStore } from '../store/habits.store';
 
 export const MAX_HABIT_NAME = 100;
+const DEFAULT_MINUTES = 60;
 
 /**
  * Crear o editar un hábito (specs/habitos «Crear y editar un hábito»): nombre, días de la semana
- * con atajo «Todos los días», color e icono de la misma paleta que los elementos.
+ * con atajo «Todos los días», hora opcional, color e icono de la misma paleta que los elementos.
  */
 @Component({
   selector: 'app-habit-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DialogModule, InputTextModule],
+  imports: [ButtonModule, DialogModule, FormsModule, InputTextModule, SelectModule, TimePickerComponent],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
     label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
@@ -28,6 +33,8 @@ export const MAX_HABIT_NAME = 100;
     }
     .day.active { background: var(--p-primary-color); border-color: var(--p-primary-color); color: var(--p-primary-contrast-color); }
     .all { margin-top: 0.4rem; }
+    .time { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.75rem; }
+    .time ::ng-deep .p-select { width: 100%; }
     .swatch, .icon-btn {
       display: inline-flex; align-items: center; justify-content: center;
       width: 1.9rem; height: 1.9rem; border: 2px solid transparent; border-radius: 50%;
@@ -67,6 +74,28 @@ export const MAX_HABIT_NAME = 100;
           </div>
           <p-button class="all" label="Todos los días" size="small" [text]="true" (onClick)="allDays()" />
         </div>
+
+        @if (timed()) {
+          <div>
+            <div class="time">
+              <div>
+                <label for="habit-time">Empieza</label>
+                <app-time-picker inputId="habit-time" [(value)]="startTime" />
+              </div>
+              <div>
+                <label for="habit-duration">Duración</label>
+                <p-select inputId="habit-duration" [options]="durations()" optionLabel="label" optionValue="value" appendTo="body"
+                  [ngModel]="minutes()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="minutes.set($event)" />
+              </div>
+            </div>
+            <p-button class="all" label="Quitar la hora" icon="pi pi-times" size="small" severity="secondary" [text]="true" (onClick)="setTimed(false)" />
+          </div>
+        } @else {
+          <div>
+            <span class="label">Hora</span>
+            <p-button #addTime label="Añadir hora" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="setTimed(true)" />
+          </div>
+        }
 
         <div>
           <span class="label">Color</span>
@@ -114,10 +143,18 @@ export class HabitDialogComponent {
   protected readonly days = signal<ReadonlySet<number>>(new Set(WEEK_DAYS.map((d) => d.value)));
   protected readonly color = signal<string | null>(null);
   protected readonly icon = signal<string | null>(null);
+  protected readonly timed = signal(false);
+  /** «HH:mm», o vacío mientras no se elija. */
+  protected readonly startTime = signal('');
+  protected readonly minutes = signal(DEFAULT_MINUTES);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly valid = computed(() => this.name().trim().length > 0 && this.days().size > 0);
+  protected readonly valid = computed(() => this.name().trim().length > 0 && this.days().size > 0 && (!this.timed() || !!this.startTime()));
+  protected readonly durations = computed(() => durationOptions(this.editing()?.durationMinutes ?? DEFAULT_MINUTES));
+
+  private readonly timeInput = viewChild(TimePickerComponent);
+  private readonly addTime = viewChild<Button, ElementRef<HTMLElement>>('addTime', { read: ElementRef });
 
   protected readonly maxName = MAX_HABIT_NAME;
   protected readonly weekDays = WEEK_DAYS;
@@ -131,6 +168,9 @@ export class HabitDialogComponent {
     this.days.set(new Set(habit?.days ?? WEEK_DAYS.map((d) => d.value)));
     this.color.set(habit?.color ?? null);
     this.icon.set(habit?.icon ?? null);
+    this.timed.set(!!habit?.startTime);
+    this.startTime.set(habit?.startTime ?? '');
+    this.minutes.set(habit?.durationMinutes ?? DEFAULT_MINUTES);
     this.error.set(null);
     this.visible.set(true);
   }
@@ -148,6 +188,12 @@ export class HabitDialogComponent {
     this.days.set(new Set(WEEK_DAYS.map((d) => d.value)));
   }
 
+  /** El botón pulsado desaparece: el foco pasa a lo que ocupa su sitio. */
+  protected setTimed(timed: boolean): void {
+    this.timed.set(timed);
+    setTimeout(() => (timed ? this.timeInput()?.focus() : this.addTime()?.nativeElement.querySelector('button')?.focus()));
+  }
+
   protected iconClass(icon: string): string {
     return areaIconClass(icon);
   }
@@ -160,6 +206,8 @@ export class HabitDialogComponent {
       color: this.color(),
       // Los 7 días se guardan como «diario».
       days: this.days().size === 7 ? null : [...this.days()].sort(),
+      startTime: this.timed() ? this.startTime() : null,
+      durationMinutes: this.timed() ? this.minutes() : null,
     };
     this.saving.set(true);
     this.error.set(null);

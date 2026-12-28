@@ -61,6 +61,17 @@ describe('TodayPage', () => {
     expect(metas[1]).not.toContain('min');
   });
 
+  /** habitos-con-hora 2.3. */
+  it('un día solo con hábitos muestra la línea si alguno tiene hora', () => {
+    const habit = { id: 'h', name: 'Gimnasio', icon: null, color: null, doneToday: true, currentStreak: 1 };
+    const el = render({ habits: { items: [{ ...habit, startTime: '18:00', durationMinutes: 60 }], total: 1 } }, false);
+    expect(el.querySelector('app-day-thread')!.textContent).toMatch(/Gimnasio.*Hábito, 18:00 a 19:00, cumplido/s);
+    expect(el.querySelector('.habit[role=checkbox] small')!.textContent).toBe('18:00 a 19:00 · 1 día seguido');
+
+    TestBed.resetTestingModule();
+    expect(render({ habits: { items: [habit], total: 1 } }, false).querySelector('app-day-thread')).toBeNull();
+  });
+
   it('ofrece «Planificar» también sin nada pendiente', () => {
     const el = render({}, true);
     expect(el.textContent).toContain('No hay nada pendiente para hoy');

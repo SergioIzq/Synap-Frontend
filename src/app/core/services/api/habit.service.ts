@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { ApiResult, Habit, HabitInput, HabitsView } from '../../models';
+import { ApiResult, Habit, HabitInput, HabitOccurrence, HabitsView } from '../../models';
 
 /**
  * /api/habits (specs/habitos). Marcar y desmarcar devuelven el hábito con sus estadísticas. La API
@@ -15,6 +15,15 @@ export class HabitService {
 
   list(archived = false): Observable<HabitsView> {
     return this.http.get<ApiResult<HabitsView>>(archived ? `${this.apiUrl}/archived` : this.apiUrl).pipe(map(({ value }) => ({ ...value, items: value.items.map(withNulls) })));
+  }
+
+  /** Los días de los hábitos activos entre dos «yyyy-MM-dd», ambos incluidos; como mucho 62 días. */
+  occurrences(from: string, to: string): Observable<HabitOccurrence[]> {
+    return this.http
+      .get<ApiResult<HabitOccurrence[]>>(`${this.apiUrl}/occurrences`, { params: { from, to } })
+      .pipe(map(({ value }) => value.map((o) => ({
+        ...o, icon: o.icon ?? null, color: o.color ?? null, startTime: o.startTime ?? null, durationMinutes: o.durationMinutes ?? null,
+      }))));
   }
 
   create(input: HabitInput): Observable<Habit> {
@@ -52,5 +61,7 @@ function withNulls(habit: Habit): Habit {
     color: habit.color ?? null,
     archivedAt: habit.archivedAt ?? null,
     completionRate: habit.completionRate ?? null,
+    startTime: habit.startTime ?? null,
+    durationMinutes: habit.durationMinutes ?? null,
   };
 }
