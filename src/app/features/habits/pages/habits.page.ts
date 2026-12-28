@@ -3,44 +3,32 @@ import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
-import { Habit, areaTone, areaIconClass, habitFrequencyLabel } from '../../../core/models';
+import { Habit, areaTone, areaIconClass } from '../../../core/models';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
 import { HabitDialogComponent } from '../components/habit-dialog.component';
-import { HabitGridComponent } from '../components/habit-grid.component';
+import { HabitCardComponent } from '../components/habit-card.component';
 import { HabitsStore } from '../store/habits.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 
 /**
- * La página «Hábitos» (specs/habitos «[FRONT] Página Hábitos»): cada hábito con sus rachas, su
- * porcentaje y la cuadrícula de las últimas semanas; alta, edición, archivo y borrado.
+ * La página «Hábitos» (specs/habitos «[FRONT] Página Hábitos»): una tarjeta por hábito activo, los
+ * archivados aparte, y alta, edición, archivo y borrado.
  */
 @Component({
   selector: 'app-habits-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, ButtonModule, HabitDialogComponent, HabitGridComponent, MessageModule, SkeletonModule],
+  imports: [PageHeaderComponent, ButtonModule, HabitCardComponent, HabitDialogComponent, MessageModule, SkeletonModule],
   styles: [`
     .page { display: flex; flex-direction: column; gap: 1rem; }
     .intro { margin: 0.15rem 0 0; font-size: var(--synap-text-sm); color: var(--p-text-muted-color); }
-    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.75rem; }
-    .card {
-      display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem;
-      border: 1px solid var(--p-content-border-color); border-radius: var(--synap-radius-control);
-      background: var(--p-content-background);
-    }
-    .head { display: flex; align-items: center; gap: 0.6rem; }
-    .head i.icon { font-size: var(--synap-text-lg); }
-    .name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-    .freq { font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
-    .stats { display: flex; gap: 1rem; font-size: var(--synap-text-xs); color: var(--p-text-muted-color); }
-    .stats strong { display: block; font-size: var(--synap-text-lg); color: var(--p-text-color); }
-    .actions { display: flex; }
+    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 0.75rem; align-items: start; }
+    .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .empty { padding: 2rem 1rem; text-align: center; color: var(--p-text-muted-color); border: 1px dashed var(--p-content-border-color); border-radius: var(--synap-radius-control); }
     .empty i { font-size: var(--synap-text-xl); display: block; margin-bottom: 0.5rem; }
     .empty p { margin: 0 0 0.75rem; }
     .archived { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
     .archived li { display: flex; align-items: center; gap: 0.5rem; }
-    .archived .name { font-weight: 400; }
   `],
   template: `
     <div class="page">
@@ -64,29 +52,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header.comp
         } @else {
           <div class="list">
             @for (habit of store.habits(); track habit.id) {
-              <article class="card" [attr.aria-label]="habit.name">
-                <div class="head">
-                  <i [class]="icon(habit)" [style.color]="color(habit)" aria-hidden="true"></i>
-                  <div class="name">
-                    {{ habit.name }}
-                    <div class="freq">{{ frequency(habit) }}</div>
-                  </div>
-                  <div class="actions">
-                    <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" [rounded]="true"
-                      ariaLabel="Editar" title="Editar" (onClick)="dialog().open(habit)" />
-                    <p-button icon="pi pi-inbox" size="small" severity="secondary" [text]="true" [rounded]="true"
-                      ariaLabel="Archivar" title="Archivar" [disabled]="store.busy().has(habit.id)" (onClick)="store.archive(habit)" />
-                    <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" [rounded]="true"
-                      ariaLabel="Borrar" title="Borrar" [disabled]="store.busy().has(habit.id)" (onClick)="confirmRemove(habit)" />
-                  </div>
-                </div>
-                <div class="stats">
-                  <span><strong>{{ habit.currentStreak }}</strong>racha</span>
-                  <span><strong>{{ habit.bestStreak }}</strong>mejor racha</span>
-                  <span><strong>{{ habit.completionRate === null ? '—' : habit.completionRate + '%' }}</strong>últimos 30 días</span>
-                </div>
-                <app-habit-grid [habit]="habit" [today]="store.today()!" />
-              </article>
+              <app-habit-card [habit]="habit" [today]="store.today()!" (edit)="dialog().open(habit)" (remove)="confirmRemove(habit)" />
             }
           </div>
         }
@@ -160,9 +126,5 @@ export class HabitsPage implements OnInit {
 
   protected color(habit: Habit): string | null {
     return areaTone(habit.color);
-  }
-
-  protected frequency(habit: Habit): string {
-    return habitFrequencyLabel(habit);
   }
 }
