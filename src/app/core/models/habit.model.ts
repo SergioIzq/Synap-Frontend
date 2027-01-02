@@ -1,5 +1,12 @@
+/** La hora de reloj de un hábito, igual todos sus días: las dos o ninguna (habitos-con-hora design.md D2). */
+export interface HabitTime {
+  /** «HH:mm». */
+  startTime: string | null;
+  durationMinutes: number | null;
+}
+
 /** Un hábito de GET /api/habits (specs/habitos, habitos design.md D3). */
-export interface Habit {
+export interface Habit extends HabitTime {
   id: string;
   name: string;
   /** Nombre de PrimeIcons sin `pi-`, de la misma paleta que los elementos. */
@@ -27,8 +34,21 @@ export interface HabitsView {
   items: Habit[];
 }
 
+/** Un día de un hábito activo, de GET /api/habits/occurrences. */
+export interface HabitOccurrence extends HabitTime {
+  habitId: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  /** «yyyy-MM-dd». */
+  day: string;
+  done: boolean;
+  /** Si la API admite marcarlo o desmarcarlo. */
+  canMark: boolean;
+}
+
 /** Alta y edición; `days` null es diario. */
-export interface HabitInput {
+export interface HabitInput extends HabitTime {
   name: string;
   icon: string | null;
   color: string | null;
@@ -56,6 +76,27 @@ export function habitFrequencyLabel(habit: Pick<Habit, 'frequency' | 'days'>): s
   return WEEK_DAYS.filter((d) => habit.days.includes(d.value)).map((d) => d.short).join(', ');
 }
 
+/** «18:00 a 19:00», o vacío si no tiene hora. */
+export function habitTimeLabel({ startTime, durationMinutes }: Partial<HabitTime>): string {
+  if (!startTime || !durationMinutes) return '';
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const end = hours * 60 + minutes + durationMinutes;
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return `${startTime} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+}
+
+/** El rato que ocupa ese día en la zona del navegador, siempre a su hora de reloj; null si no tiene hora. */
+export function habitRange(day: string, { startTime, durationMinutes }: Partial<HabitTime>): { start: Date; end: Date } | null {
+  if (!startTime || !durationMinutes) return null;
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const at = (minute: number) => {
+    const date = parseDay(day);
+    date.setHours(hours, minute);
+    return date;
+  };
+  return { start: at(minutes), end: at(minutes + durationMinutes) };
+}
+
 /** Un «yyyy-MM-dd» como fecha local, sin desfase de zona. */
 export function parseDay(day: string): Date {
   const [y, m, d] = day.split('-').map(Number);
@@ -74,17 +115,17 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Estado de un día en la cuadrícula. */
-export type HabitDayState = 'done' | 'missed' | 'pending' | 'off' | 'future';
+export type HabitDayState = 'done' | 'missed' | 'pending' | 'off' | 'before' | 'future';
 
 /**
  * Cómo se pinta un día: cumplido, fallado (programado, pasado y sin marcar), pendiente (hoy sin
- * marcar), no programado o antes de crearlo, y futuro.
+ * marcar), no programado, anterior a su creación, y programado en el futuro.
  */
 export function habitDayState(habit: Habit, day: string, today: string): HabitDayState {
-  if (day > today) return 'future';
   if (habit.checks.includes(day)) return 'done';
-  const scheduled = day >= habit.createdOn && habit.days.includes(parseDay(day).getDay());
-  if (!scheduled) return 'off';
+  if (day < habit.createdOn) return 'before';
+  if (!habit.days.includes(parseDay(day).getDay())) return 'off';
+  if (day > today) return 'future';
   return day === today ? 'pending' : 'missed';
 }
 
@@ -99,11 +140,15 @@ export function canMarkHabitDay(habit: Habit, day: string, today: string): boole
   );
 }
 
-/** Las semanas de la cuadrícula, de lunes a domingo, terminando en la semana de hoy. */
-export function habitGridWeeks(today: string, weeks = HABIT_HISTORY_WEEKS): string[][] {
+/**
+ * Las semanas de un hábito, de lunes a domingo: desde la de su creación, como mucho las 8 últimas,
+ * hasta la de hoy, que siempre está.
+ */
+export function habitGridWeeks(today: string, createdOn: string): string[][] {
   const date = parseDay(today);
   const offsetToMonday = (date.getDay() + 6) % 7;
   const lastMonday = addDays(today, -offsetToMonday);
-  const firstMonday = addDays(lastMonday, -(weeks - 1) * 7);
-  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(firstMonday, w * 7 + d)));
+  return Array.from({ length: HABIT_HISTORY_WEEKS }, (_, w) => addDays(lastMonday, (w + 1 - HABIT_HISTORY_WEEKS) * 7))
+    .filter((monday) => monday === lastMonday || addDays(monday, 6) >= createdOn)
+    .map((monday) => Array.from({ length: 7 }, (_, d) => addDays(monday, d)));
 }

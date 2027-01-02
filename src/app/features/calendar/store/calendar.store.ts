@@ -6,7 +6,8 @@ import { ALL_AREAS, CalendarAreaFilter, CalendarDto, CalendarEventDto } from '..
 import { AreasStore } from '../../areas/store/areas.store';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
 import { TaskService } from '../../../core/services/api/task.service';
-import { TaskSummary, dateToIso } from '../../../core/models';
+import { HabitService } from '../../../core/services/api/habit.service';
+import { HabitOccurrence, TaskSummary, dateToIso } from '../../../core/models';
 
 /** La sincronización se encola en el servidor: se recarga unas veces hasta ver el resultado. */
 const SYNC_POLL_MS = 3000;
@@ -16,6 +17,7 @@ const SYNC_POLL_ATTEMPTS = 6;
 const AREA_KEY = 'calendar_area';
 const HIDDEN_KEY = 'calendar_hidden';
 const SHOW_TASKS_KEY = 'calendar_show_tasks';
+const SHOW_UNTIMED_HABITS_KEY = 'calendar_show_untimed_habits';
 const MAX_TASK_DAYS = 62;
 
 function readLocalArea(): CalendarAreaFilter {
@@ -48,8 +50,16 @@ function saveShowTasks(show: boolean): void {
   try { localStorage.setItem(SHOW_TASKS_KEY, String(show)); } catch { /* ignore */ }
 }
 
+function readShowUntimedHabits(): boolean {
+  try {
+    return localStorage.getItem(SHOW_UNTIMED_HABITS_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * El intervalo de días [from, to] que se pide de tareas para un rango visible de FullCalendar, cuyo
+ * El intervalo de días [from, to] que se pide de tareas y hábitos para un rango visible de FullCalendar, cuyo
  * final es exclusivo. Se recorta a 62 días, el máximo que acepta el servidor (design.md D9).
  */
 export function taskDayRange(from: Date, to: Date): { from: string; to: string } {
@@ -77,6 +87,7 @@ export interface VisibleRange {
 export class CalendarStore {
   private readonly service = inject(CalendarService);
   private readonly taskService = inject(TaskService);
+  private readonly habitService = inject(HabitService);
   private readonly areas = inject(AreasStore);
 
   private readonly _calendars = signal<CalendarDto[]>([]);
@@ -91,6 +102,9 @@ export class CalendarStore {
   /** Tareas con fecha límite del rango visible (specs/tareas «Tareas con fecha límite en la vista Calendario»). */
   private readonly _tasks = signal<TaskSummary[]>([]);
   private readonly _showTasks = signal(readShowTasks());
+  /** Los días de los hábitos activos en el rango visible (specs/calendar-integration «Hábitos en la vista Calendario»). */
+  private readonly _habits = signal<HabitOccurrence[]>([]);
+  private readonly _showUntimedHabits = signal(readShowUntimedHabits());
 
   readonly calendars = this._calendars.asReadonly();
   readonly events = this._events.asReadonly();
@@ -112,6 +126,15 @@ export class CalendarStore {
   readonly hiddenCalendars = this._hiddenCalendars.asReadonly();
   readonly tasks = this._tasks.asReadonly();
   readonly showTasks = this._showTasks.asReadonly();
+  readonly habits = this._habits.asReadonly();
+  readonly showUntimedHabits = this._showUntimedHabits.asReadonly();
+
+  /** No son de ningún ámbito: con uno elegido no se ven. Los que no tienen hora, solo si se piden. */
+  readonly visibleHabits = computed(() => {
+    if (this.area() !== ALL_AREAS) return [];
+    const untimed = this._showUntimedHabits();
+    return this._habits().filter((habit) => untimed || habit.startTime);
+  });
 
   /** Las tareas pasan por «Mostrar tareas» y por el ámbito: el de su elemento raíz. */
   readonly visibleTasks = computed(() => {
@@ -153,7 +176,7 @@ export class CalendarStore {
 
   async loadEvents(from: Date, to: Date): Promise<void> {
     this._range.set({ from, to });
-    await Promise.all([this.loadCalendarEvents(from, to), this.loadTasks(from, to)]);
+    await Promise.all([this.loadCalendarEvents(from, to), this.loadTasks(from, to), this.loadHabits(from, to)]);
   }
 
   /** Vuelve a leer los eventos visibles, p. ej. tras mover un bloque de tiempo. */
@@ -181,10 +204,35 @@ export class CalendarStore {
     }
   }
 
-  /** La fecha límite de la tarea de un bloque, que puede no estar entre las del rango visible. */
-  async dueDateOf(taskId: string): Promise<string | null> {
+  private async loadHabits(from: Date, to: Date): Promise<void> {
+    const range = taskDayRange(from, to);
     try {
-      return (await firstValueFrom(this.taskService.get(taskId))).dueDate;
+      this._habits.set(await firstValueFrom(this.habitService.occurrences(range.from, range.to)));
+    } catch {
+      // Se conservan los últimos; los eventos y las tareas se siguen viendo.
+    }
+  }
+
+  /** Marca o desmarca un hábito ese día. Lanza con un mensaje en español si falla, sin cambiar nada. */
+  async markHabit({ habitId, day }: HabitOccurrence, done: boolean): Promise<void> {
+    try {
+      await firstValueFrom(this.habitService.setDay(habitId, day, done));
+    } catch (err) {
+      throw new Error(apiErrorMessage(err, 'No se pudo marcar el hábito.'));
+    }
+    this._habits.update((habits) => habits.map((h) => (h.habitId === habitId && h.day === day ? { ...h, done } : h)));
+  }
+
+  setShowUntimedHabits(show: boolean): void {
+    this._showUntimedHabits.set(show);
+    try { localStorage.setItem(SHOW_UNTIMED_HABITS_KEY, String(show)); } catch { /* ignore */ }
+  }
+
+  /** La fecha límite y el elemento de la tarea de un bloque, que puede no estar entre las del rango visible. */
+  async taskOf(taskId: string): Promise<{ dueDate: string | null; areaId: string } | null> {
+    try {
+      const { dueDate, areaId } = await firstValueFrom(this.taskService.get(taskId));
+      return { dueDate, areaId };
     } catch {
       return null;
     }
@@ -286,6 +334,7 @@ export class CalendarStore {
     this._calendars.set([]);
     this._events.set([]);
     this._tasks.set([]);
+    this._habits.set([]);
     this._range.set(null);
     this._error.set(null);
     this._syncError.set(null);

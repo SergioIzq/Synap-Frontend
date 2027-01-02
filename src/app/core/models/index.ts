@@ -13,3 +13,4 @@ export * from './habit.model';
 export * from './goal.model';
 export * from './journal.model';
 export * from './plan.model';
+export * from './focus.model';

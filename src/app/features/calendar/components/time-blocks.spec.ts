@@ -9,9 +9,10 @@ import { CalendarDto, CalendarEventDto, TimeBlock } from '../services/calendar.m
 import { CalendarService } from '../services/calendar.service';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { durationOptions, nextHalfHour, overlapping, proposedCalendar, rememberCalendar, toRange } from '../services/time-blocks';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { CalendarStore } from '../store/calendar.store';
-import { TaskBlocksComponent } from './task-blocks.component';
+import { ReservedTimeComponent } from './reserved-time.component';
 
 const calendar = (id: string, over: Partial<CalendarDto> = {}): CalendarDto => ({
   id, name: id, color: '#3b82f6', areaId: null, enabled: true, lastSyncedAt: null, ...over,
@@ -80,11 +81,11 @@ describe('Bloques de tiempo', () => {
     expect(titles(null)).toEqual(['Reunión', 'Este bloque']);
   });
 
-  describe('TaskBlocksComponent', () => {
-    let fixture: ComponentFixture<TaskBlocksComponent>;
+  describe('ReservedTimeComponent', () => {
+    let fixture: ComponentFixture<ReservedTimeComponent>;
     let calendars: ReturnType<typeof signal<CalendarDto[]>>;
     let confirm: ReturnType<typeof vi.fn>;
-    const service = { listBlocks: vi.fn(), listEvents: vi.fn(), reserveBlock: vi.fn(), moveBlock: vi.fn(), removeBlock: vi.fn() };
+    const service = { listBlocks: vi.fn(), listAreaBlocks: vi.fn(), reserveAreaBlock: vi.fn(), listEvents: vi.fn(), reserveBlock: vi.fn(), moveBlock: vi.fn(), removeBlock: vi.fn() };
     const plan = { firstSlot: vi.fn() };
 
     const text = () => (fixture.nativeElement as HTMLElement).textContent!;
@@ -104,11 +105,11 @@ describe('Bloques de tiempo', () => {
 
     async function render(blocks: TimeBlock[], done = false, estimatedMinutes: number | null = null): Promise<void> {
       service.listBlocks.mockReturnValue(of(blocks));
-      fixture = TestBed.createComponent(TaskBlocksComponent);
+      fixture = TestBed.createComponent(ReservedTimeComponent);
       fixture.componentRef.setInput('taskId', 'demo');
-      fixture.componentRef.setInput('taskTitle', 'Preparar la demo');
+      fixture.componentRef.setInput('title', 'Preparar la demo');
       fixture.componentRef.setInput('areaId', 'proyecto');
-      fixture.componentRef.setInput('done', done);
+      fixture.componentRef.setInput('closed', done);
       fixture.componentRef.setInput('estimatedMinutes', estimatedMinutes);
       await settle();
     }
@@ -122,15 +123,16 @@ describe('Bloques de tiempo', () => {
       calendars = signal([calendar('personal'), calendar('trabajo', { areaId: 'montrel' }), calendar('apagado', { enabled: false })]);
       confirm = vi.fn();
       TestBed.configureTestingModule({
-        imports: [TaskBlocksComponent],
+        imports: [ReservedTimeComponent],
         providers: [
           provideRouter([]),
           MessageService,
           { provide: ConfirmationService, useValue: { confirm } },
           { provide: CalendarService, useValue: service },
           { provide: PlanService, useValue: plan },
+          { provide: HabitService, useValue: { occurrences: () => of([]) } },
           { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
-          { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
+          { provide: AreasStore, useValue: { rootIdOf: () => 'montrel', ensureLoaded: async () => undefined, isWithin: () => false } },
         ],
       });
     });
@@ -249,6 +251,63 @@ describe('Bloques de tiempo', () => {
       expect(text()).toContain('conecta o activa un calendario');
       expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/app/settings');
       expect(button('Reservar tiempo')).toBeUndefined();
+    });
+
+    /** bloques-por-ambito 2.4. */
+    describe('de un elemento', () => {
+      const changed = vi.fn();
+      async function renderArea(blocks: TimeBlock[] | null, closed = false): Promise<void> {
+        changed.mockReset();
+        service.listAreaBlocks.mockReturnValue(blocks ? of(blocks) : rejected('No se han podido leer.'));
+        fixture = TestBed.createComponent(ReservedTimeComponent);
+        fixture.componentRef.setInput('areaId', 'uni');
+        fixture.componentRef.setInput('title', 'Universidad');
+        fixture.componentRef.setInput('closed', closed);
+        fixture.componentInstance.changed.subscribe(changed);
+        await settle();
+      }
+
+      it('reserva una hora sin tocar nada, lo enseña y avisa a la página', async () => {
+        await renderArea([]);
+        expect(text()).toContain('Ninguno para este elemento');
+        service.reserveAreaBlock.mockReturnValue(of(block('b1', 2)));
+        button('Reservar tiempo')!.click();
+        await settle();
+        service.listAreaBlocks.mockReturnValue(of([block('b1', 2)]));
+        submit().click();
+        await settle();
+        const [areaId, body] = service.reserveAreaBlock.mock.calls[0];
+        expect([areaId, body.calendarId]).toEqual(['uni', 'trabajo']);
+        expect(Date.parse(body.endUtc) - Date.parse(body.startUtc)).toBe(3_600_000);
+        expect(fixture.nativeElement.querySelectorAll('li').length).toBe(1);
+        expect(changed).toHaveBeenCalledOnce();
+        expect(service.listBlocks).not.toHaveBeenCalled();
+      });
+
+      it('archivado se ve, se mueve y se quita, pero no se reserva', async () => {
+        await renderArea([block('viejo', -5), block('b1', 24)], true);
+        expect(fixture.nativeElement.querySelector('li').classList).toContain('past');
+        expect(button('Mover')).toBeDefined();
+        expect(button('Reservar tiempo')).toBeUndefined();
+        button('Quitar')!.click();
+        expect((confirm.mock.calls[0][0] as Confirmation).message).toContain('El elemento y sus tareas no cambian');
+      });
+
+      it('sin calendario enlaza a Configuración, y si no se puede leer lo dice', async () => {
+        calendars.set([]);
+        await renderArea([]);
+        expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/app/settings');
+        fixture.destroy();
+        await renderArea(null);
+        expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('No se han podido leer');
+      });
+
+      it('al borrarlo avisa de los ratos que no han terminado', async () => {
+        await renderArea([block('viejo', -5), block('b1', 24)]);
+        expect(await TestBed.inject(TimeBlockActions).deleteAreaWarning('uni')).toContain('seguirá en tu calendario');
+        service.listAreaBlocks.mockReturnValue(of([block('viejo', -5)]));
+        expect(await TestBed.inject(TimeBlockActions).deleteAreaWarning('uni')).toBe('');
+      });
     });
 
     it('al borrar la tarea avisa solo de los bloques que no han terminado', async () => {

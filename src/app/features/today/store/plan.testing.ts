@@ -1,4 +1,4 @@
-import { DayPlan, PlanItem, TodayEvent, TodayTask } from '../../../core/models';
+import { DayPlan, PlanEvent, PlanItem, TodayTask } from '../../../core/models';
 import { CalendarDto, TimeBlock } from '../../calendar/services/calendar.models';
 
 /** Datos de prueba del plan, compartidos por los tests del store y de la página. */
@@ -17,7 +17,7 @@ export const planItem = (id: string, from: string, to: string, over: Partial<Pla
   minutes: (Date.parse(`${DATE}T${to}`) - Date.parse(`${DATE}T${from}`)) / 60_000, durationAssumed: false, ...over,
 });
 
-export const planEvent = (title: string, from: string, to: string, over: Partial<TodayEvent> = {}): TodayEvent => ({
+export const planEvent = (title: string, from: string, to: string, over: Partial<PlanEvent> = {}): PlanEvent => ({
   title, startUtc: utc(from), endUtc: utc(to), allDay: false, location: null, calendarName: 'Trabajo', calendarColor: null,
   areaId: null, areaName: null, ...over,
 });

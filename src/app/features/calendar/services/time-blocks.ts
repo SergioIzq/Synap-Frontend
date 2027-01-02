@@ -1,4 +1,4 @@
-import { durationLabel } from '../../../core/models';
+import { HabitOccurrence, durationLabel, habitRange } from '../../../core/models';
 import { utcIsoToLocalInput } from '../../../core/utils/dates';
 import { CalendarDto, CalendarEventDto } from './calendar.models';
 
@@ -55,9 +55,31 @@ export function rememberCalendar(id: string): void {
   try { localStorage.setItem(LAST_CALENDAR_KEY, id); } catch { /* ignore */ }
 }
 
-/** Los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve. */
-export function overlapping(events: CalendarEventDto[], { start, end }: TimeRange, movingId: string | null): CalendarEventDto[] {
+/** Algo con lo que puede coincidir un rato: un evento o un hábito con hora. */
+export type BusyItem = Pick<CalendarEventDto, 'calendarId' | 'title' | 'start' | 'end'>;
+
+/** Los hábitos con hora y sin cumplir que coinciden con el rato. */
+export function overlappingHabits(habits: HabitOccurrence[], { start, end }: TimeRange): BusyItem[] {
+  return habits.flatMap((habit) => {
+    const range = habit.done ? null : habitRange(habit.day, habit);
+    return range && range.start < end && range.end > start
+      ? [{ calendarId: 'habits', title: habit.name, start: range.start.toISOString(), end: range.end.toISOString() }]
+      : [];
+  });
+}
+
+/**
+ * Los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve ni los ratos de los
+ * elementos que acepta `isOwnArea` (los del ámbito de la tarea, donde se quiere que caiga).
+ */
+export function overlapping(
+  events: CalendarEventDto[],
+  { start, end }: TimeRange,
+  movingId: string | null,
+  isOwnArea: (areaId: string) => boolean = () => false,
+): CalendarEventDto[] {
   return events
-    .filter((e) => !e.allDay && !(movingId && e.block?.eventId === movingId))
+    .filter((e) => !e.allDay && !(movingId && (e.block ?? e.areaBlock)?.eventId === movingId))
+    .filter((e) => !(e.areaBlock && !e.areaBlock.archived && isOwnArea(e.areaBlock.areaId)))
     .filter((e) => new Date(e.start) < end && new Date(e.end) > start);
 }

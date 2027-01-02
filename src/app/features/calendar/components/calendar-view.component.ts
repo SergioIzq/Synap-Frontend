@@ -24,11 +24,12 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
+import { FocusStore } from '../../../core/stores/focus.store';
 import { CalendarStore } from '../store/calendar.store';
-import { ALL_AREAS, CalendarAreaFilter, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
+import { ALL_AREAS, CalendarAreaFilter, CalendarEventAreaBlock, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
-import { TaskSummary, areaTone, isOverdue, todayIso } from '../../../core/models';
+import { HabitOccurrence, TaskSummary, areaTone, habitRange, habitTimeLabel, isOverdue, parseDay, todayIso } from '../../../core/models';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TimeBlockActions } from '../services/time-block-actions.service';
 import { TimeBlockDialogComponent } from './time-block-dialog.component';
@@ -48,7 +49,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     :host { display: block; }
 
     /* Ocupa todo el alto del área de contenido (100dvh menos su padding de 2rem arriba y abajo). */
-    .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem); }
+    .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem - var(--synap-focus-h, 0px)); }
 
     /* Solo la primera letra: «3 de diciembre de 2026», no «3 De Diciembre De 2026». */
     app-page-header { margin-bottom: 0; ::ng-deep .intro::first-letter { text-transform: uppercase; } }
@@ -211,6 +212,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             aria-label="Vista"
           />
 
+          @if (enabledCalendars().length > 0) {
+            <p-button label="Reservar" icon="pi pi-calendar-plus" size="small" severity="secondary" [outlined]="true" (onClick)="reserve()" />
+          }
+
           <p-select
             class="scope"
             [options]="areaOptions()"
@@ -227,6 +232,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
           <label class="tasks-switch">
             <p-toggleswitch [ngModel]="store.showTasks()" (ngModelChange)="store.setShowTasks($event)" inputId="show-tasks" />
             Mostrar tareas
+          </label>
+          <label class="tasks-switch">
+            <p-toggleswitch [ngModel]="store.showUntimedHabits()" (ngModelChange)="store.setShowUntimedHabits($event)" inputId="show-untimed-habits" />
+            Mostrar hábitos sin hora
           </label>
           @for (cal of enabledCalendars(); track cal.id) {
             <button
@@ -271,6 +280,26 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             }
             <div class="actions">
               <p-button label="Abrir tarea" icon="pi pi-check-square" size="small" [routerLink]="['/app/tareas', block.taskId]" />
+              @if (!block.taskDone) {
+                <p-button label="Empezar pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="startFocus(ev, block)" />
+              }
+              @if (block.movable) {
+                <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
+              }
+              @if (!ev.recurring) {
+                <p-button label="Quitar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="removeBlock(ev, block.eventId)" />
+              }
+            </div>
+          } @else if (ev.areaBlock; as block) {
+            <p class="meta"><i class="pi pi-bookmark"></i> Rato reservado, sin tarea concreta</p>
+            @if (ev.recurring || ev.allDay) {
+              <p class="meta">Para cambiarlo, hazlo en tu aplicación de calendario.</p>
+            }
+            <div class="actions">
+              <p-button label="Abrir elemento" icon="pi pi-sitemap" size="small" [routerLink]="['/app/ambitos', block.areaId]" />
+              @if (!block.archived) {
+                <p-button label="Empezar pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="startAreaFocus(block)" />
+              }
               @if (block.movable) {
                 <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
               }
@@ -279,6 +308,27 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
               }
             </div>
           }
+        </div>
+      }
+
+      @if (selectedHabit(); as habit) {
+        <div class="event-panel" role="dialog" aria-label="Detalle del hábito">
+          <div class="panel-head">
+            <h4>{{ habit.name }}</h4>
+            <p-button icon="pi pi-times" size="small" severity="secondary" [text]="true" [rounded]="true" ariaLabel="Cerrar" (onClick)="habitKey.set(null)" />
+          </div>
+          <p class="meta"><i class="pi pi-clock"></i> {{ formatHabitDate(habit) }}</p>
+          <p class="meta" role="status"><i [class]="habit.done ? 'pi pi-check-circle' : 'pi pi-circle'"></i> Hábito, {{ habit.done ? 'cumplido' : 'sin cumplir' }}</p>
+          @if (habitError(); as message) {
+            <p class="desc" role="alert">{{ message }}</p>
+          }
+          <div class="actions">
+            @if (habit.canMark) {
+              <p-button [label]="habit.done ? 'Desmarcar' : 'Marcar como cumplido'" [icon]="habit.done ? 'pi pi-undo' : 'pi pi-check'" size="small"
+                [outlined]="habit.done" (onClick)="toggleHabit(habit)" />
+            }
+            <p-button label="Ver hábitos" icon="pi pi-chart-line" size="small" severity="secondary" [outlined]="true" routerLink="/app/habitos" />
+          </div>
         </div>
       }
 
@@ -292,6 +342,7 @@ export class CalendarViewComponent implements OnDestroy {
   protected readonly store = inject(CalendarStore);
   private readonly router = inject(Router);
   private readonly timeBlocks = inject(TimeBlockActions);
+  private readonly focus = inject(FocusStore);
   private readonly blockDialog = viewChild.required(TimeBlockDialogComponent);
   /** Bloques arrastrados que aún se están guardando: no pueden volver a arrastrarse. */
   private readonly savingBlocks = new Set<string>();
@@ -306,6 +357,14 @@ export class CalendarViewComponent implements OnDestroy {
   protected readonly currentView = signal<ViewType | ''>('');
   protected readonly rangeTitle = signal('');
   protected readonly selectedEvent = signal<CalendarEventDto | null>(null);
+  protected readonly habitKey = signal<{ habitId: string; day: string } | null>(null);
+  protected readonly habitError = signal<string | null>(null);
+  private markingHabit = false;
+  /** Sale del store, así que cambia al marcarlo. */
+  protected readonly selectedHabit = computed(() => {
+    const key = this.habitKey();
+    return key ? (this.store.visibleHabits().find((h) => h.habitId === key.habitId && h.day === key.day) ?? null) : null;
+  });
 
   protected readonly viewOptions: { label: string; value: ViewType }[] = [
     { label: 'Día', value: 'timeGridDay' },
@@ -354,15 +413,17 @@ export class CalendarViewComponent implements OnDestroy {
       });
     });
 
-    // Dos fuentes: los eventos de los calendarios y las tareas con fecha límite (design.md D9).
+    // Tres fuentes: los eventos de los calendarios, las tareas con fecha límite y los hábitos.
     effect(() => {
       const events = this.store.visibleEvents();
       const tasks = this.store.visibleTasks();
+      const habits = this.store.visibleHabits();
       if (!this.fcReady() || !this.fc) return;
       const today = todayIso();
       this.fc.removeAllEventSources();
       this.fc.addEventSource(events.map(toFcEvent));
       this.fc.addEventSource(tasks.map((task) => toFcTask(task, today)));
+      this.fc.addEventSource(habits.map(toFcHabit));
     });
   }
 
@@ -404,6 +465,9 @@ export class CalendarViewComponent implements OnDestroy {
           void this.router.navigate(['/app/tareas', taskId]);
           return;
         }
+        const { habitId, day } = arg.event.extendedProps as { habitId?: string; day?: string };
+        this.habitError.set(null);
+        this.habitKey.set(habitId && day ? { habitId, day } : null);
         const ev = this.store.events().find((e) => e.id === arg.event.id) ?? null;
         this.selectedEvent.set(ev);
       },
@@ -442,16 +506,34 @@ export class CalendarViewComponent implements OnDestroy {
     }
   }
 
-  protected moveBlock(event: CalendarEventDto, { eventId, taskId }: CalendarEventBlock): void {
+  protected moveBlock(event: CalendarEventDto, block: CalendarEventBlock | CalendarEventAreaBlock): void {
     this.blockDialog().openMove(
-      { eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
+      { eventId: block.eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
       event.title,
-      this.store.dueDateOf(taskId),
+      'taskId' in block ? this.store.taskOf(block.taskId) : null,
     );
   }
 
+  /** Un rato para un elemento, con el del filtro propuesto. */
+  protected reserve(): void {
+    const area = this.store.area();
+    this.selectedEvent.set(null);
+    this.blockDialog().openReserveArea({ id: area === ALL_AREAS ? null : area });
+  }
+
+  protected startAreaFocus({ areaId }: CalendarEventAreaBlock): void {
+    this.selectedEvent.set(null);
+    this.focus.open({ areaId });
+  }
+
+  /** El elemento lo pone la tarea: el evento solo conoce el del calendario. */
+  protected startFocus(event: CalendarEventDto, { taskId }: CalendarEventBlock): void {
+    this.selectedEvent.set(null);
+    this.focus.open({ taskId, taskTitle: event.title });
+  }
+
   protected async removeBlock(event: CalendarEventDto, eventId: string): Promise<void> {
-    if (await this.timeBlocks.confirmRemove(eventId, event.title)) this.blocksChanged();
+    if (await this.timeBlocks.confirmRemove(eventId, event.title, event.areaBlock ? 'area' : 'task')) this.blocksChanged();
   }
 
   protected blocksChanged(): void {
@@ -477,6 +559,24 @@ export class CalendarViewComponent implements OnDestroy {
 
   protected async sync(): Promise<void> {
     await this.store.requestSync();
+  }
+
+  /** El botón no se desactiva mientras guarda: perdería el foco del teclado. */
+  protected async toggleHabit(habit: HabitOccurrence): Promise<void> {
+    if (this.markingHabit) return;
+    this.markingHabit = true;
+    this.habitError.set(null);
+    try {
+      await this.store.markHabit(habit, !habit.done);
+    } catch (err) {
+      this.habitError.set((err as Error).message);
+    } finally {
+      this.markingHabit = false;
+    }
+  }
+
+  protected formatHabitDate(habit: HabitOccurrence): string {
+    return [parseDay(habit.day).toLocaleDateString('es-ES', { dateStyle: 'full' }), habitTimeLabel(habit)].filter(Boolean).join(' · ');
   }
 
   protected formatEventDate(e: CalendarEventDto): string {
@@ -535,8 +635,31 @@ export function toFcTask(task: TaskSummary, today: string): object {
   };
 }
 
+/** Un hábito en su franja, o de todo el día si no tiene hora. No se arrastra: su hora se cambia en «Hábitos». */
+export function toFcHabit(habit: HabitOccurrence): object {
+  const color = areaTone(habit.color) ?? 'var(--p-primary-color)';
+  const range = habitRange(habit.day, habit);
+  return {
+    id: `habit-${habit.habitId}-${habit.day}`,
+    title: habit.name,
+    ...(range ? { start: range.start.toISOString(), end: range.end.toISOString(), allDay: false } : { start: habit.day, allDay: true }),
+    editable: false,
+    startEditable: false,
+    durationEditable: false,
+    backgroundColor: 'transparent',
+    borderColor: color,
+    textColor: 'inherit',
+    classNames: ['synap-habit', ...(habit.done ? ['synap-habit--done'] : [])],
+    extendedProps: { habitId: habit.habitId, day: habit.day, taskColor: color },
+    display: 'block',
+  };
+}
+
 export function toFcEvent(e: CalendarEventDto): object {
-  const movable = e.block?.movable ?? false;
+  const block = e.block ?? e.areaBlock;
+  const movable = block?.movable ?? false;
+  // El color viaja como variable CSS (eventDidMount): un rato se pinta suave, como fondo de lo que va dentro.
+  const area = !e.block && !!e.areaBlock;
   return {
     id: e.id,
     title: e.title,
@@ -544,11 +667,11 @@ export function toFcEvent(e: CalendarEventDto): object {
     end: e.allDay ? undefined : e.end,
     allDay: e.allDay,
     backgroundColor: e.color,
-    textColor: textOn(e.color),
+    textColor: area ? 'inherit' : textOn(e.color),
     borderColor: e.color,
     startEditable: movable,
     durationEditable: movable,
-    classNames: e.block ? ['synap-block', ...(e.block.taskDone ? ['synap-block--done'] : [])] : [],
-    extendedProps: { blockId: e.block?.eventId },
+    classNames: area ? ['synap-area-block'] : e.block ? ['synap-block', ...(e.block.taskDone ? ['synap-block--done'] : [])] : [],
+    extendedProps: { blockId: block?.eventId, ...(area ? { taskColor: e.color } : {}) },
   };
 }

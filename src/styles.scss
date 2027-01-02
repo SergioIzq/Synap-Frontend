@@ -275,6 +275,34 @@ a {
   .synap-block .fc-list-event-title a::before { content: '⏱ '; }
   .synap-block--done .fc-event-title,
   .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
+
+  /* Ratos reservados para un elemento: fondo suave, borde discontinuo y un marcador. */
+  .synap-area-block {
+    background: color-mix(in srgb, var(--task-color) 14%, var(--p-content-background)) !important;
+    border: 2px dashed var(--task-color) !important;
+  }
+  .synap-area-block .fc-event-main,
+  .synap-area-block .fc-event-title,
+  .synap-area-block .fc-event-time,
+  .synap-area-block .fc-list-event-title a { color: var(--p-text-color) !important; }
+  .synap-area-block .fc-event-title::before,
+  .synap-area-block .fc-list-event-title a::before { content: '▧ '; content: '▧ ' / 'Rato reservado: '; }
+
+  /* Hábitos: borde redondeado del color del hábito y un círculo, relleno al cumplirlo. */
+  .synap-habit {
+    background: color-mix(in srgb, var(--task-color) 10%, var(--p-content-background)) !important;
+    border: 2px solid var(--task-color) !important;
+    border-radius: 10px !important;
+    cursor: pointer;
+  }
+  .synap-habit .fc-event-main,
+  .synap-habit .fc-event-title,
+  .synap-habit .fc-list-event-title a { color: var(--p-text-color) !important; }
+  .synap-habit .fc-event-title::before,
+  .synap-habit .fc-list-event-title a::before { content: '○ '; content: '○ ' / 'Hábito: '; }
+  .synap-habit--done { background: color-mix(in srgb, var(--task-color) 32%, var(--p-content-background)) !important; }
+  .synap-habit--done .fc-event-title::before,
+  .synap-habit--done .fc-list-event-title a::before { content: '✔ '; content: '✔ ' / 'Hábito cumplido: '; }
   .fc-list-event-title { overflow-wrap: anywhere; }
 
   .fc-list-empty { background: transparent; color: var(--p-text-muted-color); }
@@ -480,3 +508,8 @@ a {
 .more-sheet .synap-sheet-group { max-height: calc(100dvh - 6rem); overflow-y: auto; }
 .more-sheet .synap-sheet-button { min-height: 3rem; }
 .synap-sheet-button.active { font-weight: 700; }
+
+/* Columna del armazón: la barra del pomodoro y, debajo, la página. Las páginas que ocupan todo el
+   alto descuentan la barra con --synap-focus-h. */
+.synap-center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.synap-center.with-focus { --synap-focus-h: 3.5rem; }

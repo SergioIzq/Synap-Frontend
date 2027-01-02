@@ -15,6 +15,10 @@ import { AreaDetail, AreaNode, Note, areaTone, areaIconClass } from '../../../co
 import { AreaService } from '../../../core/services/api/area.service';
 import { NoteService } from '../../../core/services/api/note.service';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { onFocusChange } from '../../../core/stores/focus.store';
+import { FocusTimeComponent } from '../../focus/components/focus-time.component';
+import { ReservedTimeComponent } from '../../calendar/components/reserved-time.component';
+import { TimeBlockActions } from '../../calendar/services/time-block-actions.service';
 import { AreaGoalsComponent } from '../components/area-goals.component';
 import { AreaDialogComponent } from '../components/area-dialog.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
@@ -44,6 +48,8 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     CdkDrag,
     CdkDropList,
     DialogModule,
+    FocusTimeComponent,
+    ReservedTimeComponent,
     MenuModule,
     ProgressBarModule,
     RouterLink,
@@ -209,6 +215,14 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       }
 
       <section>
+        <app-focus-time #time [areaId]="a.id" [canStart]="!a.archived" />
+      </section>
+
+      <section>
+        <app-reserved-time [areaId]="a.id" [title]="a.name" [closed]="a.archived" (changed)="time.reload()" />
+      </section>
+
+      <section>
         <app-area-goals [areaId]="a.id" [canAdd]="!a.archived" />
       </section>
 
@@ -258,6 +272,7 @@ export class AreaPage {
   private readonly goalsStore = inject(AreaGoalsStore);
   private readonly service = inject(AreaService);
   private readonly noteService = inject(NoteService);
+  private readonly timeBlocks = inject(TimeBlockActions);
   private readonly confirmation = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -306,7 +321,7 @@ export class AreaPage {
     } else {
       items.push({ label: 'Restaurar', icon: 'pi pi-undo', command: () => void this.restore() });
     }
-    items.push({ separator: true }, { label: 'Eliminar', icon: 'pi pi-trash', command: () => this.confirmDelete() });
+    items.push({ separator: true }, { label: 'Eliminar', icon: 'pi pi-trash', command: () => void this.confirmDelete() });
     return items;
   });
 
@@ -315,6 +330,10 @@ export class AreaPage {
     onPullToRefresh(() => {
       const id = this.area()?.id;
       return id && Promise.all([this.tasksStore.load(id), this.goalsStore.load(id)]);
+    });
+    onFocusChange(() => {
+      const id = this.area()?.id;
+      if (id) void this.tasksStore.load(id);
     });
     void this.store.ensureLoaded();
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
@@ -415,12 +434,14 @@ export class AreaPage {
   }
 
   /** specs/web-experience «Destructive actions require confirmation». */
-  protected confirmDelete(): void {
+  protected async confirmDelete(): Promise<void> {
     const a = this.area();
     if (!a) return;
+    const warning = await this.timeBlocks.deleteAreaWarning(a.id);
+    if (this.area()?.id !== a.id) return;
     this.confirmation.confirm({
       header: 'Eliminar',
-      message: `«${a.name}» se eliminará definitivamente. Solo se puede si está vacío; sus notas se conservan sin elemento. ¿Continuar?`,
+      message: `«${a.name}» se eliminará definitivamente. Solo se puede si está vacío; sus notas se conservan sin elemento.${warning} ¿Continuar?`,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',

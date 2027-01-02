@@ -63,7 +63,7 @@ describe('PlanPage', () => {
         { provide: PlanService, useValue: service },
         { provide: CalendarService, useValue: blocks },
         { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
-        { provide: AreasStore, useValue: { roots: signal([{ id: 'montrel', name: 'Montrel' }]), ensureLoaded: vi.fn().mockResolvedValue(undefined) } },
+        { provide: AreasStore, useValue: { roots: signal([{ id: 'montrel', name: 'Montrel' }]), ensureLoaded: vi.fn().mockResolvedValue(undefined), isWithin: (id: string | null, ancestor: string) => id === ancestor || (ancestor === 'montrel' && id === 'web') } },
         { provide: TodayStore, useValue: { area: signal('montrel') } },
       ],
     });
@@ -71,6 +71,21 @@ describe('PlanPage', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  /** habitos-con-hora 2.6. */
+  it('muestra los hábitos en su hora, avisa si una tarea coincide y no los reserva', async () => {
+    await render(dayPlan({
+      items: [planItem('a', '18:30', '19:30'), planItem('b', '09:00', '10:00')],
+      habits: [{ id: 'h1', name: 'Gimnasio', color: 'sky', startUtc: utc('18:00'), endUtc: utc('19:00') }],
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows > li')).map((row) => row.textContent!.replace(/\s+/g, ' '));
+    expect(rows[1]).toMatch(/18:00 – 19:00.*Gimnasio.*Hábito/);
+    expect(rows[2]).toContain('Coincide con «Gimnasio»');
+
+    button('Reservar 2 bloques')!.click();
+    await settle();
+    expect(blocks.reserveBlock.mock.calls.map(([id]) => id)).toEqual(['b', 'a']);
+  });
 
   it('muestra eventos y tareas en orden de hora, distinguidos con texto', async () => {
     await render(dayPlan({
@@ -91,6 +106,25 @@ describe('PlanPage', () => {
     expect(service.get.mock.calls[0][0].areaId).toBe('montrel');
   });
 
+  /** bloques-por-ambito 2.8. */
+  it('enseña los ratos reservados, con sus tareas detrás, y aceptar no los toca', async () => {
+    await render(dayPlan({
+      items: [planItem('a', '16:00', '17:00')],
+      events: [
+        planEvent('Universidad', '11:00', '12:00', { reservedAreaId: 'uni' }), planEvent('Montrel', '16:00', '18:00', { reservedAreaId: 'montrel' }),
+      ],
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows > li')).map((row) => row.textContent!.replace(/\s+/g, ' '));
+    expect(rows[0]).toMatch(/11:00 – 12:00.*Universidad.*Rato reservado/);
+    expect(rows[1]).toMatch(/16:00 – 18:00.*Montrel.*Rato reservado/);
+    expect(rows[2]).toContain('Tarea a');
+    expect(text()).not.toContain('Coincide');
+
+    button('Reservar 1 bloque')!.click();
+    await settle();
+    expect(blocks.reserveBlock).toHaveBeenCalledExactlyOnceWith('a', expect.anything());
+  });
+
   it('se abre en el día y el ámbito del enlace, y los selectores lo muestran', async () => {
     const id = '7a1f0c52-6f0e-4c55-9a3b-0d9f5f1c2e11';
     const tomorrow = nextDayIso(todayIso());
@@ -108,6 +142,20 @@ describe('PlanPage', () => {
     expect(el().querySelector('.unplaced')!.textContent).toMatch(/Tarea larga\s*4 h/);
     expect(text()).toContain('Y 2 más');
     expect(button('Reservar')).toBeUndefined();
+  });
+
+  /** sesiones-pomodoro 2.9. */
+  it('dice cuánto lleva hecho de lo estimado, también en las que no caben', async () => {
+    const half = { focusedSeconds: 3000 };
+    await render(dayPlan({
+      items: [planItem('a', '09:00', '10:15', { ...half, task: planTask('a', { estimatedMinutes: 120 }) }), planItem('b', '11:00', '12:00', { ...half, durationAssumed: true })],
+      unplaced: { items: [{ task: planTask('c', { estimatedMinutes: 120 }), minutes: 75, durationAssumed: false, ...half }], total: 1 },
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows .task')).map((row) => row.textContent);
+    expect(rows[0]).toContain('1 h 15 min');
+    expect(rows[0]).toContain('llevas 50 min de 2 h');
+    expect(rows[1]).not.toContain('llevas');
+    expect(el().querySelector('.unplaced')!.textContent).toContain('llevas 50 min de 2 h');
   });
 
   it('sin candidatas lo dice', async () => {

@@ -1,4 +1,6 @@
-import { TodayCalendarState, TodayEvent, TodayReminder, TodayView } from '../../core/models';
+import {
+  TodayCalendarState, TodayEvent, TodayHabit, TodayReminder, TodaySession, TodayView, areaTone, focusLabel, habitRange, habitTimeLabel, pomodoros,
+} from '../../core/models';
 import { formatDateTime, parseApiDate } from '../../core/utils/dates';
 
 /** La línea cubre al menos estas horas (specs/vista-hoy «Línea de tiempo del día»). */
@@ -8,13 +10,14 @@ const LAST_HOUR = 22;
 export const MIN_WIDTH = 14;
 
 export interface ThreadItem {
-  kind: 'event' | 'reminder';
+  kind: 'event' | 'reminder' | 'habit' | 'focus';
   title: string;
   time: string;
   /** Su calendario y su lugar, o la nota del recordatorio. */
   details: string[];
   color: string | null;
   start: number;
+  /** Ha terminado; un hábito, solo si está cumplido. */
   done: boolean;
   lane: number;
   /** El hueco del elemento, en % de la línea. */
@@ -23,6 +26,8 @@ export interface ThreadItem {
   /** La barra dentro de ese hueco, en % del hueco: cerca del final, el hueco empieza antes que ella. */
   barLeft: number;
   barWidth: number;
+  /** Los pomodoros que agrupa. */
+  sessions?: TodaySession[];
 }
 
 export interface DayThread {
@@ -42,11 +47,32 @@ export function clock(date: Date | number): string {
   return new Date(date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Separación máxima entre dos pomodoros para verse como uno solo. */
+const GROUP_GAP_MS = 30 * 60_000;
+
+/** Une los seguidos de la misma tarea y el mismo elemento (sesiones-pomodoro design.md D8). */
+export function groupSessions(sessions: readonly TodaySession[]): TodaySession[][] {
+  const time = (value: string) => parseApiDate(value).getTime();
+  const groups: TodaySession[][] = [];
+  for (const session of [...sessions].sort((a, b) => time(a.startUtc) - time(b.startUtc))) {
+    const last = groups.at(-1)?.at(-1);
+    const follows =
+      last && last.areaId === session.areaId && (last.taskId ?? null) === (session.taskId ?? null) &&
+      time(session.startUtc) - time(last.endUtc) <= GROUP_GAP_MS;
+    if (follows) groups.at(-1)!.push(session);
+    else groups.push([session]);
+  }
+  return groups;
+}
+
 /**
  * Coloca el día en la línea. Se mide en tiempo real y no en horas de reloj, así que un día de 23 o
  * de 25 horas también queda bien.
  */
-export function buildDayThread(events: readonly TodayEvent[], reminders: readonly TodayReminder[], day: string, now: Date): DayThread {
+export function buildDayThread(
+  events: readonly TodayEvent[], reminders: readonly TodayReminder[], habits: readonly TodayHabit[], day: string, now: Date,
+  sessions: readonly TodaySession[] = [],
+): DayThread {
   const [year, month, date] = day.split('-').map(Number);
   const at = (hour: number) => new Date(year, month - 1, date, hour).getTime();
   const dayStart = at(0);
@@ -81,6 +107,38 @@ export function buildDayThread(events: readonly TodayEvent[], reminders: readonl
         start: clip(due),
         end: clip(due),
         done: due <= now.getTime(),
+      };
+    }),
+    ...habits.flatMap((habit) => {
+      const range = habitRange(day, habit);
+      if (!range) return [];
+      return [{
+        kind: 'habit' as const,
+        title: habit.name,
+        time: habitTimeLabel(habit),
+        details: [],
+        color: areaTone(habit.color ?? null),
+        start: range.start.getTime(),
+        end: range.end.getTime(),
+        done: habit.doneToday,
+      }];
+    }),
+    ...groupSessions(sessions).map((group) => {
+      const [first] = group;
+      const from = parseApiDate(first.startUtc).getTime();
+      const to = parseApiDate(group.at(-1)!.endUtc).getTime();
+      // Lo dedicado, no lo que mide la barra: esta incluye pausas y descansos.
+      const worked = focusLabel(group.reduce((sum, session) => sum + session.workedSeconds, 0));
+      return {
+        kind: 'focus' as const,
+        title: first.taskTitle || first.areaName,
+        time: eventTime(from, to, dayStart, dayEnd),
+        details: [group.length > 1 ? `${pomodoros(group.length)}, ${worked}` : worked, ...(first.taskTitle ? [first.areaName] : [])],
+        color: areaTone(first.areaColor ?? null),
+        start: clip(from),
+        end: clip(to),
+        done: true,
+        sessions: group,
       };
     }),
   ].sort((a, b) => a.start - b.start || a.end - b.end);

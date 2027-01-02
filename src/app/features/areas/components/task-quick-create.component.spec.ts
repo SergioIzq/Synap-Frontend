@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { CalendarService } from '../../calendar/services/calendar.service';
 import { CalendarStore } from '../../calendar/store/calendar.store';
@@ -63,10 +64,11 @@ describe('TaskQuickCreateComponent', () => {
       providers: [
         MessageService,
         { provide: AreaTasksStore, useValue: store },
-        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
+        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel', ensureLoaded: async () => undefined } },
         { provide: CalendarStore, useValue: { calendars, loadCalendars: vi.fn().mockResolvedValue(undefined) } },
         { provide: CalendarService, useValue: { reserveBlock, listEvents: () => of({ isSuccess: true, value: { events: [] } }) } },
         { provide: PlanService, useValue: { firstSlot } },
+        { provide: HabitService, useValue: { occurrences: () => of([]) } },
       ],
     });
     fixture = TestBed.createComponent(TaskQuickCreateComponent);

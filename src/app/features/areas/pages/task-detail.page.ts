@@ -43,8 +43,10 @@ import { DurationPickerComponent } from '../../../shared/components/duration-pic
 import { RecurrencePickerComponent } from '../../../shared/components/recurrence-picker.component';
 import { NoteRemindersComponent } from '../../reminders/components/note-reminders.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
-import { TaskBlocksComponent } from '../../calendar/components/task-blocks.component';
+import { ReservedTimeComponent } from '../../calendar/components/reserved-time.component';
 import { TimeBlockActions } from '../../calendar/services/time-block-actions.service';
+import { onFocusChange } from '../../../core/stores/focus.store';
+import { FocusTimeComponent } from '../../focus/components/focus-time.component';
 import { announceStatusChange } from '../store/area-tasks.store';
 import { AreasStore } from '../store/areas.store';
 
@@ -69,6 +71,7 @@ import { AreasStore } from '../store/areas.store';
     DialogModule,
     FormsModule,
     DatePickerComponent,
+    FocusTimeComponent,
     InputTextModule,
     NgTemplateOutlet,
     NoteRemindersComponent,
@@ -77,7 +80,7 @@ import { AreasStore } from '../store/areas.store';
     SelectButtonModule,
     SelectModule,
     SkeletonModule,
-    TaskBlocksComponent,
+    ReservedTimeComponent,
     TextareaModule,
   ],
   styles: [`
@@ -92,7 +95,7 @@ import { AreasStore } from '../store/areas.store';
     .side { min-width: 0; }
     .side .fields { grid-template-columns: 1fr; margin-top: 0; }
     .side .danger-zone { margin-top: 1.25rem; }
-    .side app-note-reminders, .side app-task-blocks { display: block; }
+    .side app-note-reminders, .side app-focus-time { display: block; }
     textarea.tall { min-height: 12rem; }
 
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -230,7 +233,8 @@ import { AreasStore } from '../store/areas.store';
       </ng-template>
 
       <ng-template #sideBlocks>
-        <app-task-blocks [taskId]="t.id" [taskTitle]="t.title" [areaId]="t.areaId" [estimatedMinutes]="t.estimatedMinutes ?? null" [dueDate]="t.dueDate" [done]="t.status === 'done'" />
+        <app-focus-time class="boxed" [areaId]="t.areaId" [taskId]="t.id" [taskTitle]="t.title" [estimatedMinutes]="t.estimatedMinutes ?? null" [canStart]="t.status !== 'done'" />
+        <app-reserved-time class="boxed" [taskId]="t.id" [title]="t.title" [areaId]="t.areaId" [estimatedMinutes]="t.estimatedMinutes ?? null" [dueDate]="t.dueDate" [closed]="t.status === 'done'" />
         <app-note-reminders [taskId]="t.id" [suggestedText]="t.title" />
 
         <div class="danger-zone">
@@ -389,6 +393,11 @@ export class TaskDetailPage {
 
   constructor() {
     void this.areas.ensureLoaded();
+    // Marcarla como hecha desde el aviso del pomodoro; con cambios sin guardar no se pisan.
+    onFocusChange(() => {
+      const id = this.task()?.id;
+      if (id && !this.dirty()) void this.load(id);
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
       if (id) void this.load(id);

@@ -29,6 +29,17 @@ export class CompletionSoundService {
     }
   }
 
+  /** Prepara el audio durante un gesto del usuario, para poder sonar más tarde sin él. */
+  prepare(): void {
+    if (!this._enabled()) return;
+    try {
+      this.context ??= new AudioContext();
+      void this.context.resume();
+    } catch {
+      // Sin Web Audio no habrá sonido.
+    }
+  }
+
   /** Suena al marcar un ítem; `allDone` si con él quedan todos marcados (sonido más largo). */
   play(allDone: boolean): void {
     if (!this._enabled()) return;

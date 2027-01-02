@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 import { NEVER, Subject, of, throwError } from 'rxjs';
-import { FirstSlot, SlotRequest, todayIso } from '../../../core/models';
+import { FirstSlot, HabitOccurrence, SlotRequest, todayIso } from '../../../core/models';
+import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { DEFAULT_HOURS, saveHours } from '../../../core/utils/plan-preferences';
 import { AreasStore } from '../../areas/store/areas.store';
@@ -32,8 +33,9 @@ describe('TimeBlockDialogComponent', () => {
   let fixture: ComponentFixture<TimeBlockDialogComponent>;
   let dialog: TimeBlockDialogComponent;
   let events: CalendarEventDto[];
-  const service = { listEvents: vi.fn(), reserveBlock: vi.fn(), moveBlock: vi.fn() };
+  const service = { listEvents: vi.fn(), reserveBlock: vi.fn(), reserveAreaBlock: vi.fn(), moveBlock: vi.fn() };
   const firstSlot = vi.fn();
+  const occurrences = vi.fn();
 
   const text = () => document.querySelector('.p-dialog')!.textContent!.replace(/\s+/g, ' ');
   const button = (label: string) =>
@@ -64,16 +66,28 @@ describe('TimeBlockDialogComponent', () => {
     Object.values(service).forEach((fn) => fn.mockReset());
     service.listEvents.mockImplementation(() => of({ isSuccess: true, value: { events } }));
     service.reserveBlock.mockReturnValue(of({ start: at(10).toISOString() }));
+    service.reserveAreaBlock.mockReturnValue(of({ start: at(10).toISOString() }));
     service.moveBlock.mockReturnValue(of({ start: at(10).toISOString() }));
     firstSlot.mockReset().mockReturnValue(of(slot(at(10))));
+    occurrences.mockReset().mockReturnValue(of([]));
     TestBed.configureTestingModule({
       imports: [TimeBlockDialogComponent],
       providers: [
         MessageService,
         { provide: CalendarService, useValue: service },
         { provide: PlanService, useValue: { firstSlot } },
-        { provide: CalendarStore, useValue: { calendars: signal([{ id: 'personal', name: 'Personal', enabled: true, areaId: null }]) } },
-        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
+        { provide: HabitService, useValue: { occurrences } },
+        { provide: CalendarStore, useValue: { calendars: signal([
+          { id: 'personal', name: 'Personal', enabled: true, areaId: null }, { id: 'clases', name: 'Clases', enabled: true, areaId: 'uni' },
+        ]) } },
+        {
+          provide: AreasStore,
+          useValue: {
+            rootIdOf: (id: string | null) => (id === 'web' ? 'montrel' : (id ?? undefined)), ensureLoaded: async () => undefined,
+            options: signal([{ id: 'uni', name: 'Universidad', pathLabel: 'Universidad', color: null, icon: null, depth: 0 }]),
+            isWithin: (id: string | null, ancestor: string) => id === ancestor || (ancestor === 'montrel' && id === 'web'),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(TimeBlockDialogComponent);
@@ -89,7 +103,7 @@ describe('TimeBlockDialogComponent', () => {
       dialog.openReserve(task);
       await settle();
 
-      expect(firstSlot).toHaveBeenCalledWith({ minutes: 60, hours, weekends: false, dueDate: '2027-01-14' });
+      expect(firstSlot).toHaveBeenCalledWith({ minutes: 60, hours, weekends: false, dueDate: '2027-01-14', areaId: 'web' });
       expect(form()).toEqual(['2027-01-14', '10:00']);
       expect(text()).toContain('de 08:00 a 15:00.');
     });
@@ -191,7 +205,7 @@ describe('TimeBlockDialogComponent', () => {
       firstSlot.mockReturnValue(of(slot(at(9, 0, 15))));
       events = [report];
       dialog.openMove(
-        { eventId: 'b1', calendarName: 'Personal', start: at(10).toISOString(), end: at(11).toISOString() }, 'Demo', Promise.resolve('2027-01-14'));
+        { eventId: 'b1', calendarName: 'Personal', start: at(10).toISOString(), end: at(11).toISOString() }, 'Demo', Promise.resolve({ dueDate: '2027-01-14', areaId: 'web' }));
       await settle();
 
       expect(firstSlot).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ignoreEventId: 'b1', after: at(11) }));
@@ -249,6 +263,132 @@ describe('TimeBlockDialogComponent', () => {
       check.next({ isSuccess: true, value: { events: [] } });
       await saved;
       expect(service.reserveBlock).not.toHaveBeenCalled();
+    });
+  });
+
+  /** habitos-con-hora 2.7. */
+  describe('con un hábito a esa hora', () => {
+    const gym: HabitOccurrence = { habitId: 'gym', name: 'Gimnasio', icon: null, color: null, day: '2027-01-14', startTime: '09:30', durationMinutes: 60, done: false, canMark: true };
+
+    it('avisa y ofrece moverlo a cuando termine', async () => {
+      occurrences.mockReturnValue(of([gym]));
+      await openAt10(slot(at(10, 30)));
+      expect(occurrences).toHaveBeenCalledWith('2027-01-14', '2027-01-14');
+      expect(text()).toContain('Coincide con «Gimnasio» (09:30 a 10:30)');
+      expect(firstSlot).toHaveBeenLastCalledWith(expect.objectContaining({ after: at(10, 30) }));
+      button('Mover a las 10:30')!.click();
+      await settle();
+      expect(form()).toEqual(['2027-01-14', '10:30']);
+      expect(document.querySelector('.overlap')).toBeNull();
+    });
+
+    it('también se mira al confirmar', async () => {
+      await openAt10(null);
+      occurrences.mockReturnValue(of([gym]));
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveBlock).not.toHaveBeenCalled();
+      expect(text()).toContain('«Gimnasio»');
+    });
+
+    it('cumplido o sin hora no cuenta, y si no se pueden leer avisa solo de los eventos', async () => {
+      occurrences.mockReturnValue(of([{ ...gym, done: true }, { ...gym, startTime: null, durationMinutes: null }]));
+      await openAt10(null);
+      expect(document.querySelector('.overlap')).toBeNull();
+
+      occurrences.mockReturnValue(throwError(() => new Error('x')));
+      await openAt10(null, event('Reunión', at(10), at(11)));
+      expect(text()).toContain('Coincide con «Reunión»');
+    });
+  });
+
+  /** bloques-por-ambito 2.2. */
+  describe('para un elemento', () => {
+    it('desde su página reserva una hora en el calendario de su ámbito, sin buscar en ratos ajenos', async () => {
+      dialog.openReserveArea({ id: 'uni', name: 'Universidad' });
+      await settle();
+      expect(text()).toContain('Universidad');
+      expect(document.querySelector('.p-dialog app-area-picker')).toBeNull();
+      expect(firstSlot.mock.calls[0][0].areaId).toBeUndefined();
+
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveAreaBlock).toHaveBeenCalledWith('uni', expect.objectContaining({
+        calendarId: 'clases', startUtc: at(10).toISOString(), endUtc: at(11).toISOString(),
+      }));
+      expect(service.reserveBlock).not.toHaveBeenCalled();
+      expect(dialog['visible']()).toBe(false);
+    });
+
+    it('sin elemento no se puede reservar; al elegirlo, el calendario lo sigue salvo que se haya elegido otro', async () => {
+      dialog.openReserveArea({ id: null });
+      await settle();
+      expect(document.querySelector('.p-dialog app-area-picker')).not.toBeNull();
+      expect(button('Reservar')!.disabled).toBe(true);
+      expect(dialog['calendarId']()).toBe('personal');
+
+      dialog['chooseArea']('uni');
+      await settle();
+      expect(button('Reservar')!.disabled).toBe(false);
+      expect(dialog['calendarId']()).toBe('clases');
+
+      dialog['chooseCalendar']('personal');
+      dialog['chooseArea']('uni');
+      expect(dialog['calendarId']()).toBe('personal');
+    });
+
+    it('si falla sigue abierto con el error y repite el mismo id', async () => {
+      service.reserveAreaBlock.mockReturnValue(throwError(() => new Error('x')));
+      dialog.openReserveArea({ id: 'uni', name: 'Universidad' });
+      await settle();
+      button('Reservar')!.click();
+      await settle();
+      expect(document.querySelector('.p-dialog [role=alert]')!.textContent).toContain('No se pudo contactar');
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveAreaBlock.mock.calls[1]).toEqual(service.reserveAreaBlock.mock.calls[0]);
+    });
+  });
+
+  /** bloques-por-ambito 2.3. */
+  describe('los ratos de su ámbito', () => {
+    const reserved = (areaId: string, over = {}) =>
+      ({ ...event(`Rato de ${areaId}`, at(9), at(12)), areaBlock: { eventId: `r-${areaId}`, areaId, archived: false, movable: true, ...over } }) as CalendarEventDto;
+
+    it('no son una coincidencia si son de su elemento o de un ancestro, tampoco al confirmar', async () => {
+      await openAt10(null, reserved('web'), reserved('montrel'));
+      expect(document.querySelector('.overlap')).toBeNull();
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveBlock).toHaveBeenCalledOnce();
+    });
+
+    it('sí lo son los de otro ámbito, al abrir y al confirmar, y los de uno archivado', async () => {
+      await openAt10(null, reserved('uni'), reserved('montrel'));
+      expect(text()).toContain('Coincide con «Rato de uni» (09:00 a 12:00).');
+
+      await openAt10(null);
+      events = [reserved('uni')];
+      button('Reservar')!.click();
+      await settle();
+      expect(service.reserveBlock).not.toHaveBeenCalled();
+      expect(text()).toContain('«Rato de uni»');
+
+      await openAt10(null, reserved('web', { archived: true }));
+      expect(text()).toContain('«Rato de web»');
+    });
+
+    it('al mover el bloque de una tarea tampoco; al mover un rato cuentan los demás, pero no él', async () => {
+      const block = { eventId: 'r-montrel', calendarName: 'Personal', start: at(10).toISOString(), end: at(11).toISOString() };
+      events = [reserved('montrel')];
+      dialog.openMove({ ...block, eventId: 'b1' }, 'Demo', Promise.resolve({ dueDate: null, areaId: 'web' }));
+      await settle();
+      expect(document.querySelector('.overlap')).toBeNull();
+
+      events = [reserved('montrel'), reserved('web')];
+      dialog.openMove(block, 'Montrel');
+      await settle();
+      expect(text()).toContain('Coincide con «Rato de web» (09:00 a 12:00).');
     });
   });
 

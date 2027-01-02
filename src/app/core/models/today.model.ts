@@ -1,3 +1,4 @@
+import { HabitTime } from './habit.model';
 import { TaskSummary } from './task.model';
 
 /** Una sección de «Hoy»: lo que se enseña y cuántos hay en total (vista-hoy design.md D1). */
@@ -48,14 +49,28 @@ export interface TodayResurfacedNote {
   anchorTitle: string | null;
 }
 
-/** Un hábito programado hoy (specs/vista-hoy). */
-export interface TodayHabit {
+/** Un hábito programado hoy (specs/vista-hoy). Sin hora, la API no la envía. */
+export interface TodayHabit extends Partial<HabitTime> {
   id: string;
   name: string;
   icon: string | null;
   color: string | null;
   doneToday: boolean;
   currentStreak: number;
+}
+
+/** Un pomodoro terminado de hoy (specs/sesiones-pomodoro). Instantes UTC sin zona. */
+export interface TodaySession {
+  id: string;
+  startUtc: string;
+  endUtc: string;
+  workedSeconds: number;
+  complete: boolean;
+  taskId?: string | null;
+  taskTitle?: string | null;
+  areaId: string;
+  areaName: string;
+  areaColor?: string | null;
 }
 
 /** GET /api/today. */
@@ -72,6 +87,8 @@ export interface TodayView {
   resurfacedNote: TodayResurfacedNote | null;
   /** Vacía con filtro de ámbito. Opcional para una API anterior a los hábitos. */
   habits?: TodaySection<TodayHabit>;
+  /** Los pomodoros terminados. Opcional para una API anterior a ellos. */
+  sessions?: TodaySection<TodaySession>;
 }
 
 /** GET /api/today/money: los avisos de Kash (specs/vista-hoy «Sección Dinero en Hoy»). */
@@ -107,6 +124,7 @@ export function isTodayEmpty(view: TodayView): boolean {
     view.inProgress.total === 0 &&
     view.reminders.total === 0 &&
     (view.habits?.total ?? 0) === 0 &&
+    (view.sessions?.total ?? 0) === 0 &&
     !view.resurfacedNote
   );
 }

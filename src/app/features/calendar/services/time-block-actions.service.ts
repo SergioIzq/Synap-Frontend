@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { NotificationService } from '../../../core/services/notification.service';
 import { apiErrorMessage, isHandledGlobally } from '../../../core/utils/http-errors';
+import { TimeBlock } from './calendar.models';
 import { CalendarService } from './calendar.service';
 
-/** Lo que el detalle de una tarea y la vista «Calendario» hacen igual con un bloque de tiempo. */
+/** Lo que una tarea, un elemento y la vista «Calendario» hacen igual con un bloque de tiempo. */
 @Injectable({ providedIn: 'root' })
 export class TimeBlockActions {
   private readonly service = inject(CalendarService);
@@ -24,11 +25,11 @@ export class TimeBlockActions {
   }
 
   /** Se resuelve cuando hay que releer los bloques: tras quitarlo o tras un fallo, que puede haberlos cambiado. */
-  confirmRemove(eventId: string, title: string): Promise<boolean> {
+  confirmRemove(eventId: string, title: string, of: 'task' | 'area' = 'task'): Promise<boolean> {
     return new Promise((resolve) => {
       this.confirmation.confirm({
         header: 'Quitar tiempo reservado',
-        message: `El evento «${title}» se borrará de tu calendario. La tarea no cambia. ¿Continuar?`,
+        message: `El evento «${title}» se borrará de tu calendario. ${of === 'task' ? 'La tarea no cambia' : 'El elemento y sus tareas no cambian'}. ¿Continuar?`,
         icon: 'pi pi-exclamation-triangle',
         acceptLabel: 'Quitar',
         rejectLabel: 'Cancelar',
@@ -49,10 +50,19 @@ export class TimeBlockActions {
   }
 
   /** Lo que añade la confirmación de borrar una tarea cuando le quedan bloques; vacío si no hay. */
-  async deleteTaskWarning(taskId: string): Promise<string> {
+  deleteTaskWarning(taskId: string): Promise<string> {
+    return this.deleteWarning(this.service.listBlocks(taskId));
+  }
+
+  /** Lo mismo al borrar un elemento. */
+  deleteAreaWarning(areaId: string): Promise<string> {
+    return this.deleteWarning(this.service.listAreaBlocks(areaId));
+  }
+
+  private async deleteWarning(blocks: Observable<TimeBlock[]>): Promise<string> {
     try {
       const now = new Date().toISOString();
-      const upcoming = (await firstValueFrom(this.service.listBlocks(taskId))).filter((b) => b.end > now).length;
+      const upcoming = (await firstValueFrom(blocks)).filter((b) => b.end > now).length;
       if (upcoming === 0) return '';
       return upcoming === 1
         ? ' El tiempo que tiene reservado seguirá en tu calendario.'
