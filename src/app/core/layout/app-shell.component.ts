@@ -16,7 +16,10 @@ import { haptic } from '../utils/haptic';
 import { CommandPaletteComponent } from '../../shared/components/command-palette.component';
 import { CommandPaletteService } from '../services/command-palette.service';
 import { InboxCountStore } from '../stores/inbox-count.store';
+import { FocusStore } from '../stores/focus.store';
 import { PullToRefreshService } from '../services/pull-to-refresh.service';
+import { FocusTimerComponent } from '../../features/focus/components/focus-timer.component';
+import { StartFocusDialogComponent } from '../../features/focus/components/start-focus-dialog.component';
 import { CreateTaskDialogComponent } from './create-task-dialog.component';
 import { INBOX_PATH, MORE_GROUPS, NAV_GROUPS, SETTINGS_NAV, TAB_NAV } from './nav';
 
@@ -43,6 +46,8 @@ const TASK_PAGES = ['/app/hoy', '/app/calendar', '/app/ambitos'];
     PullToRefreshComponent,
     OfflineBannerComponent,
     CommandPaletteComponent,
+    FocusTimerComponent,
+    StartFocusDialogComponent,
   ],
   animations: [routeAnimations],
   styles: [`
@@ -280,11 +285,14 @@ const TASK_PAGES = ['/app/hoy', '/app/calendar', '/app/ambitos'];
     <app-offline-banner />
     <app-pull-to-refresh />
 
-    <main class="content">
-      <div class="route-wrapper" [class.wide]="wide()" [@routeAnimation]="routeKey()">
-        <router-outlet />
-      </div>
-    </main>
+    <div class="synap-center" [class.with-focus]="focus.session() || focus.rest() || focus.notice()">
+      <app-focus-timer />
+      <main class="content">
+        <div class="route-wrapper" [class.wide]="wide()" [@routeAnimation]="routeKey()">
+          <router-outlet />
+        </div>
+      </main>
+    </div>
 
     <!-- Móvil: cuatro pestañas, «+» para capturar y «Más» con el resto (specs/web-experience). -->
     <nav class="bottom-nav" aria-label="Navegación principal">
@@ -349,6 +357,7 @@ const TASK_PAGES = ['/app/hoy', '/app/calendar', '/app/ambitos'];
 
     <app-command-palette />
     <app-create-task-dialog (changed)="taskChanged()" />
+    <app-start-focus-dialog />
   `,
 })
 export class AppShellComponent {
@@ -373,6 +382,7 @@ export class AppShellComponent {
     { label: 'Tarea', icon: 'pi pi-check-square', command: () => this.taskDialog().open() },
   ];
   protected readonly inboxCount = inject(InboxCountStore);
+  protected readonly focus = inject(FocusStore);
   protected readonly moreOpen = signal(false);
 
   /**
@@ -404,6 +414,7 @@ export class AppShellComponent {
   constructor() {
     inject(MobileUxService).start(inject(DestroyRef));
     void this.inboxCount.refresh();
+    this.focus.connect(inject(DestroyRef));
   }
 
   /** Al volver a la pestaña: una captura de Telegram o del Atajo pudo llegar mientras tanto. */
@@ -453,6 +464,7 @@ export class AppShellComponent {
     // El árbol es del usuario que sale: el siguiente en este dispositivo no debe verlo.
     this.areasStore.reset();
     this.inboxCount.reset();
+    this.focus.reset();
     this.palette.close();
     this.authStore.logout();
     void this.router.navigate(['/auth/login']);

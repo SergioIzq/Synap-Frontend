@@ -15,6 +15,8 @@ import { AreaDetail, AreaNode, Note, areaTone, areaIconClass } from '../../../co
 import { AreaService } from '../../../core/services/api/area.service';
 import { NoteService } from '../../../core/services/api/note.service';
 import { onPullToRefresh } from '../../../core/services/pull-to-refresh.service';
+import { onFocusChange } from '../../../core/stores/focus.store';
+import { FocusTimeComponent } from '../../focus/components/focus-time.component';
 import { AreaGoalsComponent } from '../components/area-goals.component';
 import { AreaDialogComponent } from '../components/area-dialog.component';
 import { AreaPickerComponent } from '../components/area-picker.component';
@@ -44,6 +46,7 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
     CdkDrag,
     CdkDropList,
     DialogModule,
+    FocusTimeComponent,
     MenuModule,
     ProgressBarModule,
     RouterLink,
@@ -209,6 +212,10 @@ const ALL_NOTE_STATUSES = ['pending', 'inProgress', 'paused', 'completed', 'none
       }
 
       <section>
+        <app-focus-time [areaId]="a.id" [canStart]="!a.archived" />
+      </section>
+
+      <section>
         <app-area-goals [areaId]="a.id" [canAdd]="!a.archived" />
       </section>
 
@@ -315,6 +322,10 @@ export class AreaPage {
     onPullToRefresh(() => {
       const id = this.area()?.id;
       return id && Promise.all([this.tasksStore.load(id), this.goalsStore.load(id)]);
+    });
+    onFocusChange(() => {
+      const id = this.area()?.id;
+      if (id) void this.tasksStore.load(id);
     });
     void this.store.ensureLoaded();
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {

@@ -125,6 +125,20 @@ describe('PlanPage', () => {
     expect(button('Reservar')).toBeUndefined();
   });
 
+  /** sesiones-pomodoro 2.9. */
+  it('dice cuánto lleva hecho de lo estimado, también en las que no caben', async () => {
+    const half = { focusedSeconds: 3000 };
+    await render(dayPlan({
+      items: [planItem('a', '09:00', '10:15', { ...half, task: planTask('a', { estimatedMinutes: 120 }) }), planItem('b', '11:00', '12:00', { ...half, durationAssumed: true })],
+      unplaced: { items: [{ task: planTask('c', { estimatedMinutes: 120 }), minutes: 75, durationAssumed: false, ...half }], total: 1 },
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows .task')).map((row) => row.textContent);
+    expect(rows[0]).toContain('1 h 15 min');
+    expect(rows[0]).toContain('llevas 50 min de 2 h');
+    expect(rows[1]).not.toContain('llevas');
+    expect(el().querySelector('.unplaced')!.textContent).toContain('llevas 50 min de 2 h');
+  });
+
   it('sin candidatas lo dice', async () => {
     await render(dayPlan());
     expect(text()).toContain('No hay tareas que planificar para este día.');

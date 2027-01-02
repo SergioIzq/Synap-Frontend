@@ -24,6 +24,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
+import { FocusStore } from '../../../core/stores/focus.store';
 import { CalendarStore } from '../store/calendar.store';
 import { ALL_AREAS, CalendarAreaFilter, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
@@ -48,7 +49,7 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
     :host { display: block; }
 
     /* Ocupa todo el alto del área de contenido (100dvh menos su padding de 2rem arriba y abajo). */
-    .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem); }
+    .page { display: flex; flex-direction: column; gap: 0.85rem; height: calc(100dvh - 4rem - var(--synap-focus-h, 0px)); }
 
     /* Solo la primera letra: «3 de diciembre de 2026», no «3 De Diciembre De 2026». */
     app-page-header { margin-bottom: 0; ::ng-deep .intro::first-letter { text-transform: uppercase; } }
@@ -275,6 +276,9 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             }
             <div class="actions">
               <p-button label="Abrir tarea" icon="pi pi-check-square" size="small" [routerLink]="['/app/tareas', block.taskId]" />
+              @if (!block.taskDone) {
+                <p-button label="Empezar pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="startFocus(ev, block)" />
+              }
               @if (block.movable) {
                 <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
               }
@@ -317,6 +321,7 @@ export class CalendarViewComponent implements OnDestroy {
   protected readonly store = inject(CalendarStore);
   private readonly router = inject(Router);
   private readonly timeBlocks = inject(TimeBlockActions);
+  private readonly focus = inject(FocusStore);
   private readonly blockDialog = viewChild.required(TimeBlockDialogComponent);
   /** Bloques arrastrados que aún se están guardando: no pueden volver a arrastrarse. */
   private readonly savingBlocks = new Set<string>();
@@ -486,6 +491,12 @@ export class CalendarViewComponent implements OnDestroy {
       event.title,
       this.store.dueDateOf(taskId),
     );
+  }
+
+  /** El elemento lo pone la tarea: el evento solo conoce el del calendario. */
+  protected startFocus(event: CalendarEventDto, { taskId }: CalendarEventBlock): void {
+    this.selectedEvent.set(null);
+    this.focus.open({ taskId, taskTitle: event.title });
   }
 
   protected async removeBlock(event: CalendarEventDto, eventId: string): Promise<void> {

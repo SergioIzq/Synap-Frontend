@@ -8,6 +8,8 @@ export interface PlanItem {
   minutes: number;
   /** La tarea no está estimada y se le ha supuesto una hora. */
   durationAssumed: boolean;
+  /** Lo ya dedicado, que el plan descuenta. Opcional para una API anterior a los pomodoros. */
+  focusedSeconds?: number;
 }
 
 /** Una candidata que no cabe en ningún hueco. */
@@ -15,6 +17,8 @@ export interface PlanUnplaced {
   task: TodayTask;
   minutes: number;
   durationAssumed: boolean;
+  /** Lo ya dedicado, que el plan descuenta. Opcional para una API anterior a los pomodoros. */
+  focusedSeconds?: number;
 }
 
 /** Un hábito con hora que ocupa tiempo ese día. Instantes UTC sin zona. */

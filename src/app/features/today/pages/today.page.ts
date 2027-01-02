@@ -22,6 +22,8 @@ import {
 import { AreasStore } from '../../areas/store/areas.store';
 import { PageHeaderComponent } from '../../../shared/components/page-header.component';
 import { DayThreadComponent } from '../components/day-thread.component';
+import { FocusStore, onFocusChange } from '../../../core/stores/focus.store';
+import { FocusSessionsDialogComponent } from '../components/focus-sessions-dialog.component';
 import { TodayMoneyComponent } from '../components/today-money.component';
 import { calendarStaleNotice, daySummary, localDay } from '../day-thread';
 import { TodayStore } from '../store/today.store';
@@ -41,7 +43,7 @@ interface TaskSectionView {
   selector: 'app-today-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, DayThreadComponent, MessageModule, PageHeaderComponent, RouterLink, SkeletonModule, TodayMoneyComponent],
+  imports: [ButtonModule, DayThreadComponent, FocusSessionsDialogComponent, MessageModule, PageHeaderComponent, RouterLink, SkeletonModule, TodayMoneyComponent],
   styles: [`
     :host { display: block; container-type: inline-size; }
     .page { display: flex; flex-direction: column; gap: 1.25rem; }
@@ -128,6 +130,7 @@ interface TaskSectionView {
             </button>
           }
         </div>
+        <p-button label="Pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" ariaLabel="Empezar un pomodoro" (onClick)="startFocus()" />
         <p-button label="Planificar" icon="pi pi-calendar-clock" size="small" routerLink="/app/hoy/planificar" />
       </app-page-header>
 
@@ -149,8 +152,9 @@ interface TaskSectionView {
           </div>
           @if (visibleMoney(); as money) { <app-today-money [money]="money" /> }
         } @else {
-          @if (view.events.total || view.reminders.total || hasTimedHabits()) {
-            <app-day-thread [view]="view" [now]="now()" />
+          @if (view.events.total || view.reminders.total || hasTimedHabits() || view.sessions?.total) {
+            <app-day-thread [view]="view" [now]="now()" (openSessions)="sessionsDialog.open($event)" />
+            <app-focus-sessions-dialog #sessionsDialog [all]="view.sessions?.items ?? []" />
           }
 
           <div class="columns" [class.both]="taskSections().length && hasSide()">
@@ -252,7 +256,10 @@ export class TodayPage implements OnInit {
     return !this.store.area() && hasMoney(money) ? money : null;
   });
 
+  private readonly focus = inject(FocusStore);
+
   constructor() {
+    onFocusChange(() => this.store.load());
     // Al entrar y al quitar el filtro, también cuando lo quita el store porque el ámbito ya no existe.
     effect(() => {
       if (!this.store.area() && !untracked(this.money)) void this.loadMoney();
@@ -334,6 +341,11 @@ export class TodayPage implements OnInit {
     } catch {
       this.money.set(null);
     }
+  }
+
+  /** Con el ámbito del filtro; sin él, el diálogo propone el último usado. */
+  protected startFocus(): void {
+    this.focus.open({ areaId: this.store.area() });
   }
 
   protected async setArea(id: string | null): Promise<void> {

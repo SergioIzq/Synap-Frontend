@@ -7,6 +7,9 @@ import { TodayMoney, TodayView } from '../../../core/models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { planTask } from '../store/plan.testing';
 import { TodayStore } from '../store/today.store';
+import { ConfirmationService, Confirmation } from 'primeng/api';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { FocusStore } from '../../../core/stores/focus.store';
 import { TodayPage } from './today.page';
 
 /** planificar-mi-dia 2.2 y 2.5: la duración en «Hoy» y el acceso a «Planificar». */
@@ -15,9 +18,16 @@ describe('TodayPage', () => {
 
   const service = { money: vi.fn<() => Observable<TodayMoney>>() };
   const area = signal<string | null>(null);
+  const focus = { changes: signal(0), busy: signal(false), open: vi.fn(), discard: vi.fn() };
+  const confirm = vi.fn();
+  const load = vi.fn();
+  let current = signal<TodayView | null>(null);
 
   beforeEach(() => {
     area.set(null);
+    focus.changes.set(0);
+    [focus.open, focus.discard, confirm].forEach((fn) => fn.mockReset());
+    load.mockReset().mockResolvedValue(undefined);
     service.money.mockReset().mockReturnValue(of({ status: 'not_connected' }));
   });
 
@@ -26,16 +36,20 @@ describe('TodayPage', () => {
       date: '2027-01-14', areaId: null, overdue: none, events: none, calendar: null, dueToday: none, inProgress: none,
       reminders: none, resurfacedNote: null, ...over,
     };
+    current = signal<TodayView | null>(view);
     TestBed.configureTestingModule({
       imports: [TodayPage],
       providers: [
+        provideNoopAnimations(),
         provideRouter([]),
+        { provide: FocusStore, useValue: focus },
+        { provide: ConfirmationService, useValue: { confirm } },
         { provide: TodayService, useValue: service },
         {
           provide: TodayStore,
           useValue: {
-            view: signal(view), area, loading: signal(false), error: signal(null), busy: signal(new Set()),
-            empty: signal(empty), load: vi.fn().mockResolvedValue(undefined),
+            view: current, area, loading: signal(false), error: signal(null), busy: signal(new Set()),
+            empty: signal(empty), load,
           },
         },
         { provide: AreasStore, useValue: { roots: signal([]), ensureLoaded: vi.fn().mockResolvedValue(undefined) } },
@@ -70,6 +84,50 @@ describe('TodayPage', () => {
 
     TestBed.resetTestingModule();
     expect(render({ habits: { items: [habit], total: 1 } }, false).querySelector('app-day-thread')).toBeNull();
+  });
+
+  /** sesiones-pomodoro 2.6 y 2.7. */
+  describe('pomodoros', () => {
+    const session = (id: string, from: string, to: string) => ({
+      id, startUtc: `2027-01-14T${from}:00`, endUtc: `2027-01-14T${to}:00`, workedSeconds: 1500, complete: true,
+      taskId: 't1', taskTitle: 'Práctica 2', areaId: 'calculo', areaName: 'Cálculo',
+    });
+    const three = [session('1', '10:00', '10:25'), session('2', '10:30', '10:55'), session('3', '11:00', '11:25')];
+
+    it('un día solo con sesiones muestra la línea y cuántas faltan', () => {
+      const el = render({ sessions: { items: three, total: 5 } }, false);
+      expect(el.querySelector('.focus')!.textContent).toMatch(/Práctica 2.*Hecho, .*3 pomodoros, 1 h 15 min/s);
+      expect(el.querySelector('.focus .time')!.textContent).not.toContain('terminado');
+      expect(el.querySelector('app-day-thread .more')!.textContent).toContain('Y 2 pomodoros más');
+    });
+
+    it('descartar una del grupo pide confirmación y deja las demás', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      const el = render({ sessions: { items: three, total: 3 } }, false);
+      el.querySelector<HTMLButtonElement>('.focus .title button')!.click();
+      await refresh();
+      const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Descartar el de"]'));
+      expect(buttons()).toHaveLength(3);
+      buttons()[1].click();
+      expect(focus.discard).not.toHaveBeenCalled();
+      (confirm.mock.calls[0][0] as Confirmation).accept!();
+      expect(focus.discard).toHaveBeenCalledWith('2');
+
+      focus.changes.set(1);
+      await refresh();
+      expect(load).toHaveBeenCalledTimes(2);
+      current.update((view) => ({ ...view!, sessions: { items: [three[0], three[2]], total: 2 } }));
+      await refresh();
+      expect(buttons()).toHaveLength(2);
+      vi.unstubAllGlobals();
+    });
+
+    it('empieza con el ámbito del filtro', () => {
+      area.set('universidad');
+      const el = render({}, true);
+      el.querySelector<HTMLButtonElement>('button[aria-label="Empezar un pomodoro"]')!.click();
+      expect(focus.open).toHaveBeenCalledWith({ areaId: 'universidad' });
+    });
   });
 
   it('ofrece «Planificar» también sin nada pendiente', () => {

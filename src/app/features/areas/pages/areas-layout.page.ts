@@ -25,7 +25,7 @@ import { AreaTreeComponent } from '../components/area-tree.component';
       grid-area: 2 / 1;
       position: sticky;
       top: 0;
-      max-height: calc(100dvh - 4rem);
+      max-height: calc(100dvh - 4rem - var(--synap-focus-h, 0px));
       overflow-y: auto;
       padding: 0.5rem 0.25rem;
       border: 1px solid var(--p-content-border-color);
