@@ -18,11 +18,12 @@ export class PlanService {
   }
 
   /** El primer rato libre donde cabe una duración. Solo lee. */
-  firstSlot({ minutes, hours, weekends, dueDate, after, ignoreEventId }: SlotRequest): Observable<FirstSlot> {
+  firstSlot({ minutes, hours, weekends, dueDate, after, ignoreEventId, areaId }: SlotRequest): Observable<FirstSlot> {
     const params: Record<string, string> = { minutes: `${minutes}`, weekends: `${weekends}`, ...hoursParams(hours) };
     if (dueDate) params['dueDate'] = dueDate;
     if (after) params['after'] = after.toISOString();
     if (ignoreEventId) params['ignoreEventId'] = ignoreEventId;
+    if (areaId) params['areaId'] = areaId;
     return this.http.get<ApiResult<FirstSlot>>(`${this.apiUrl}/slot`, { params }).pipe(map((res) => res.value));
   }
 }

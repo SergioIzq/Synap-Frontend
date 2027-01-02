@@ -25,14 +25,17 @@ import { FocusStore } from '../../../core/stores/focus.store';
     .over { color: var(--synap-warn); font-weight: 600; }
   `],
   template: `
-    @if (totals()?.totalSeconds || failed() || canStart()) {
+    @if (totals()?.totalSeconds || reserved() || failed() || canStart()) {
       <section [attr.aria-labelledby]="headingId()">
         <div>
           <h2 [id]="headingId()">Tiempo dedicado</h2>
           @if (failed()) {
             <p class="muted">No se ha podido leer.</p>
           } @else if (totals(); as t) {
-            @if (!t.totalSeconds) {
+            @if (!taskId() && reserved()) {
+              <p>{{ label(t.weekSeconds) }} de {{ label(reserved()) }} {{ reserved() < 3600 ? 'reservados' : 'reservadas' }} esta semana</p>
+              @if (t.totalSeconds) { <p class="muted">{{ label(t.totalSeconds) }} en total, {{ count(t.totalCompleted) }}</p> }
+            } @else if (!t.totalSeconds) {
               <p class="muted">Todavía nada.</p>
             } @else if (taskId()) {
               <p>{{ label(t.totalSeconds) }}@if (estimatedMinutes(); as minutes) { de {{ duration(minutes) }}}</p>
@@ -70,6 +73,9 @@ export class FocusTimeComponent {
   protected readonly totals = signal<FocusTotals | null>(null);
   protected readonly failed = signal(false);
 
+  /** Lo reservado esta semana para el elemento y lo que cuelga de él; 0 si no hay o no se conoce. */
+  protected readonly reserved = computed(() => this.totals()?.weekReservedSeconds ?? 0);
+
   protected readonly over = computed(() => {
     const estimated = this.estimatedMinutes();
     const extra = (this.totals()?.totalSeconds ?? 0) - (estimated ?? 0) * 60;
@@ -81,10 +87,15 @@ export class FocusTimeComponent {
   constructor() {
     effect(() => {
       this.store.changes();
-      const taskId = this.taskId();
-      const areaId = this.areaId();
-      void this.load(taskId ?? areaId, taskId ? { taskId } : { areaId });
+      this.reload();
     });
+  }
+
+  /** También la llama la página cuando cambia el tiempo reservado. */
+  reload(): void {
+    const taskId = this.taskId();
+    const areaId = this.areaId();
+    void this.load(taskId ?? areaId, taskId ? { taskId } : { areaId });
   }
 
   private async load(key: string, target: { taskId: string } | { areaId: string }): Promise<void> {

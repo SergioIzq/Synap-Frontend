@@ -30,6 +30,11 @@ export interface PlanHabit {
   endUtc: string;
 }
 
+/** Un evento del día; con `reservedAreaId`, el rato reservado para ese elemento. */
+export interface PlanEvent extends TodayEvent {
+  reservedAreaId?: string | null;
+}
+
 /** GET /api/plan. */
 export interface DayPlan {
   /** «yyyy-MM-dd». */
@@ -38,7 +43,7 @@ export interface DayPlan {
   unplaced: TodaySection<PlanUnplaced>;
   /** Cuántas quedan fuera por tener ya tiempo reservado, ese día u otro antes de vencer. */
   alreadyReserved: number;
-  events: TodayEvent[];
+  events: PlanEvent[];
   /** Opcional para una API anterior a los hábitos con hora. */
   habits?: PlanHabit[];
   /** null si no hay ningún calendario conectado. */
@@ -64,6 +69,8 @@ export interface SlotRequest {
   after?: Date;
   /** El bloque que se mueve, que no cuenta como ocupado. */
   ignoreEventId?: string;
+  /** El elemento de la tarea: los ratos reservados para él o un ancestro cuentan como libres. */
+  areaId?: string | null;
 }
 
 /** Un hueco libre. Instantes UTC, como los da la API. */

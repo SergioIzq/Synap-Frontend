@@ -271,6 +271,20 @@ describe('pomodoros en pantalla', () => {
       expect(textOf(el)).toMatch(/3 h esta semana ?5 h en total, 12 pomodoros completos/);
     });
 
+    /** bloques-por-ambito 2.5. */
+    it('en un elemento con tiempo reservado, lo dedicado frente a lo reservado', async () => {
+      const reserved = (week: number, hours: number | null) =>
+        of({ totalSeconds: week * 3600, totalCompleted: 0, weekSeconds: week * 3600, weekCompleted: 0, weekReservedSeconds: hours === null ? null : hours * 3600 });
+      const shown = async (week: number, hours: number | null, over = {}) => {
+        totals.mockReturnValue(reserved(week, hours));
+        return textOf((await render(FocusTimeComponent, { areaId: 'universidad', ...over })).el);
+      };
+      expect(await shown(3, 5)).toContain('3 h de 5 h reservadas esta semana');
+      expect(await shown(0, 2)).toContain('0 min de 2 h reservadas esta semana');
+      expect(await shown(0, 0.5, { canStart: false })).toContain('0 min de 30 min reservados');
+      for (const unknown of [0, null]) expect(await shown(3, unknown)).toMatch(/dedicado ?3 h esta semana/);
+    });
+
     it('se actualiza al terminar un pomodoro', async () => {
       totals.mockReturnValue(time(25, 1));
       const { fixture, el } = await render(FocusTimeComponent, { areaId: 'calculo', taskId: 't1' });

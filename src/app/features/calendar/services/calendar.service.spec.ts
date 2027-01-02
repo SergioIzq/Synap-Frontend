@@ -56,6 +56,28 @@ describe('CalendarService', () => {
     req.flush(null);
   });
 
+  /** bloques-por-ambito 2.1. */
+  it('los ratos de un elemento van a su ruta, y una API anterior no da ninguno', () => {
+    const url = `${environment.apiUrl}/areas/uni/blocks`;
+    const api = {
+      eventId: 'b1', calendarId: 'cal-1', calendarName: 'Clases', color: '#fff', startUtc: '2027-01-14T16:00:00', endUtc: '2027-01-14T18:00:00',
+      isAllDay: false, isRecurring: false, movable: true,
+    };
+    const value = (v: unknown) => ({ isSuccess: true, isFailure: false, value: v });
+    service.listAreaBlocks('uni').subscribe(([b]) => expect(b.end).toBe('2027-01-14T18:00:00.000Z'));
+    http.expectOne({ method: 'GET', url }).flush(value([api]));
+    const body = { id: 'r1', calendarId: 'cal-1', startUtc: 'a', endUtc: 'b' };
+    service.reserveAreaBlock('uni', body).subscribe((b) => expect(b.eventId).toBe('b1'));
+    const sent = http.expectOne({ method: 'POST', url });
+    expect(sent.request.body).toEqual(body);
+    sent.flush(value(api));
+
+    const event = { title: 'Universidad', startUtc: '2027-01-14T16:00:00', endUtc: null, calendarId: 'cal-1', color: '#fff' };
+    const areaBlock = { eventId: 'b1', areaId: 'uni', archived: false, movable: true };
+    service.listEvents(new Date(), new Date()).subscribe((res) => expect(res.value.events.map((e) => e.areaBlock)).toEqual([null, areaBlock]));
+    http.expectOne((r) => r.url === `${base}/events`).flush(value({ events: [event, { ...event, areaBlock }] }));
+  });
+
   it('los bloques de tiempo van a la tarea o al evento, con las horas en UTC', () => {
     const api = {
       eventId: 'b1', calendarId: 'cal-1', calendarName: 'Personal', color: '#fff', startUtc: '2027-01-14T10:00:00', endUtc: null,

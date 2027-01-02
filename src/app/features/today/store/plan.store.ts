@@ -85,19 +85,22 @@ export class PlanStore {
   readonly calendars = computed(() => this.calendarStore.calendars().filter((calendar) => calendar.enabled));
   readonly calendarsError = this.calendarStore.error;
 
-  /** Con qué coincide cada tarea por reservar: eventos con hora, hábitos y otras tareas del plan. */
+  /** Con qué coincide cada tarea por reservar: eventos con hora, hábitos y otras tareas del plan, no los ratos de su ámbito. */
   readonly overlaps = computed(() => {
     const busy = [
       ...(this._plan()?.events ?? [])
         .filter((event) => !event.allDay)
-        .map((event) => ({ id: '', title: event.title || '(sin título)', start: parseApiDate(event.startUtc).getTime(), end: parseApiDate(event.endUtc).getTime() })),
-      ...(this._plan()?.habits ?? []).map((habit) => ({ id: '', title: habit.name, start: parseApiDate(habit.startUtc).getTime(), end: parseApiDate(habit.endUtc).getTime() })),
-      ...this._entries().map((entry) => ({ id: entry.task.id, title: entry.task.title, start: startOf(entry), end: endOf(entry) })),
+        .map((event) => ({ id: '', areaId: event.reservedAreaId, title: event.title || '(sin título)', start: parseApiDate(event.startUtc).getTime(), end: parseApiDate(event.endUtc).getTime() })),
+      ...(this._plan()?.habits ?? []).map((habit) => ({ id: '', areaId: null, title: habit.name, start: parseApiDate(habit.startUtc).getTime(), end: parseApiDate(habit.endUtc).getTime() })),
+      ...this._entries().map((entry) => ({ id: entry.task.id, areaId: null, title: entry.task.title, start: startOf(entry), end: endOf(entry) })),
     ];
     return new Map(
       this.pending().map((entry) => {
         const [start, end] = [startOf(entry), endOf(entry)];
-        const titles = busy.filter((b) => b.id !== entry.task.id && b.start < end && b.end > start).map((b) => b.title);
+        const titles = busy
+          .filter((b) => b.id !== entry.task.id && b.start < end && b.end > start)
+          .filter((b) => !(b.areaId && this.areas.isWithin(entry.task.areaId, b.areaId)))
+          .map((b) => b.title);
         return [entry.task.id, [...new Set(titles)]] as const;
       }),
     );

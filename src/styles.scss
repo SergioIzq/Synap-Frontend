@@ -276,6 +276,18 @@ a {
   .synap-block--done .fc-event-title,
   .synap-block--done .fc-list-event-title a { text-decoration: line-through; opacity: 0.75; }
 
+  /* Ratos reservados para un elemento: fondo suave, borde discontinuo y un marcador. */
+  .synap-area-block {
+    background: color-mix(in srgb, var(--task-color) 14%, var(--p-content-background)) !important;
+    border: 2px dashed var(--task-color) !important;
+  }
+  .synap-area-block .fc-event-main,
+  .synap-area-block .fc-event-title,
+  .synap-area-block .fc-event-time,
+  .synap-area-block .fc-list-event-title a { color: var(--p-text-color) !important; }
+  .synap-area-block .fc-event-title::before,
+  .synap-area-block .fc-list-event-title a::before { content: '▧ '; content: '▧ ' / 'Rato reservado: '; }
+
   /* Hábitos: borde redondeado del color del hábito y un círculo, relleno al cumplirlo. */
   .synap-habit {
     background: color-mix(in srgb, var(--task-color) 10%, var(--p-content-background)) !important;

@@ -68,9 +68,18 @@ export function overlappingHabits(habits: HabitOccurrence[], { start, end }: Tim
   });
 }
 
-/** Los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve. */
-export function overlapping(events: CalendarEventDto[], { start, end }: TimeRange, movingId: string | null): CalendarEventDto[] {
+/**
+ * Los eventos con hora que coinciden con el rato, sin contar el bloque que se mueve ni los ratos de los
+ * elementos que acepta `isOwnArea` (los del ámbito de la tarea, donde se quiere que caiga).
+ */
+export function overlapping(
+  events: CalendarEventDto[],
+  { start, end }: TimeRange,
+  movingId: string | null,
+  isOwnArea: (areaId: string) => boolean = () => false,
+): CalendarEventDto[] {
   return events
-    .filter((e) => !e.allDay && !(movingId && e.block?.eventId === movingId))
+    .filter((e) => !e.allDay && !(movingId && (e.block ?? e.areaBlock)?.eventId === movingId))
+    .filter((e) => !(e.areaBlock && !e.areaBlock.archived && isOwnArea(e.areaBlock.areaId)))
     .filter((e) => new Date(e.start) < end && new Date(e.end) > start);
 }

@@ -228,10 +228,11 @@ export class CalendarStore {
     try { localStorage.setItem(SHOW_UNTIMED_HABITS_KEY, String(show)); } catch { /* ignore */ }
   }
 
-  /** La fecha límite de la tarea de un bloque, que puede no estar entre las del rango visible. */
-  async dueDateOf(taskId: string): Promise<string | null> {
+  /** La fecha límite y el elemento de la tarea de un bloque, que puede no estar entre las del rango visible. */
+  async taskOf(taskId: string): Promise<{ dueDate: string | null; areaId: string } | null> {
     try {
-      return (await firstValueFrom(this.taskService.get(taskId))).dueDate;
+      const { dueDate, areaId } = await firstValueFrom(this.taskService.get(taskId));
+      return { dueDate, areaId };
     } catch {
       return null;
     }

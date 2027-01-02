@@ -31,7 +31,7 @@ describe('PlanStore', () => {
         { provide: PlanService, useValue: service },
         { provide: CalendarService, useValue: blocks },
         { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
-        { provide: AreasStore, useValue: { ensureLoaded: vi.fn().mockResolvedValue(undefined) } },
+        { provide: AreasStore, useValue: { ensureLoaded: vi.fn().mockResolvedValue(undefined), isWithin: (id: string | null, ancestor: string) => id === ancestor || (ancestor === 'montrel' && id === 'web') } },
         { provide: TodayStore, useValue: { area: signal(area) } },
       ],
     });
@@ -166,6 +166,20 @@ describe('PlanStore', () => {
     expect(entry(store, 'b').time).toBe('11:00');
     expect(entry(store, 'a').assumed).toBe(false);
     expect(store.adjusted()).toBe(true);
+  });
+
+  /** bloques-por-ambito 2.8. */
+  it('un rato de su ámbito no es una coincidencia, y uno de otro sí', async () => {
+    service.get.mockReturnValue(of(dayPlan({
+      items: [planItem('a', '16:00', '17:00')],
+      events: [planEvent('Montrel', '16:00', '18:00', { reservedAreaId: 'montrel' }), planEvent('Universidad', '18:00', '20:00', { reservedAreaId: 'uni' })],
+    })));
+    const store = create();
+    await store.load();
+    expect(store.overlaps().get('a')).toEqual([]);
+
+    store.adjust('a', { time: '17:30', minutes: 60, calendarId: 'trabajo' });
+    expect(store.overlaps().get('a')).toEqual(['Universidad']);
   });
 
   it('recalcular descarta los ajustes', async () => {
