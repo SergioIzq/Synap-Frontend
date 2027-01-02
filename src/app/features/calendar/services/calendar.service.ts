@@ -61,6 +61,15 @@ export class CalendarService {
     return this.http.post<ApiResult<ApiTimeBlock>>(this.taskBlocks(taskId), body).pipe(map((res) => toBlock(res.value)));
   }
 
+  /** Los ratos del propio elemento, sin los de sus descendientes ni los de sus tareas. */
+  listAreaBlocks(areaId: string): Observable<TimeBlock[]> {
+    return this.http.get<ApiResult<ApiTimeBlock[]>>(this.areaBlocks(areaId)).pipe(map((res) => (res.value ?? []).map(toBlock)));
+  }
+
+  reserveAreaBlock(areaId: string, body: ReserveBlockRequest): Observable<TimeBlock> {
+    return this.http.post<ApiResult<ApiTimeBlock>>(this.areaBlocks(areaId), body).pipe(map((res) => toBlock(res.value)));
+  }
+
   moveBlock(eventId: string, start: Date, end: Date): Observable<TimeBlock> {
     return this.http
       .put<ApiResult<ApiTimeBlock>>(`${this.base}/blocks/${eventId}`, { startUtc: start.toISOString(), endUtc: end.toISOString() })
@@ -73,6 +82,10 @@ export class CalendarService {
 
   private taskBlocks(taskId: string): string {
     return `${environment.apiUrl}/tasks/${taskId}/blocks`;
+  }
+
+  private areaBlocks(areaId: string): string {
+    return `${environment.apiUrl}/areas/${areaId}/blocks`;
   }
 }
 
@@ -111,6 +124,7 @@ function toEvent(e: ApiCalendarEvent, index: number): CalendarEventDto {
     areaId: e.areaId ?? null,
     areaName: e.areaName ?? null,
     block: e.block ?? null,
+    areaBlock: e.areaBlock ?? null,
   };
 }
 

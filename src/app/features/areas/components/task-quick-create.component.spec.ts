@@ -64,7 +64,7 @@ describe('TaskQuickCreateComponent', () => {
       providers: [
         MessageService,
         { provide: AreaTasksStore, useValue: store },
-        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel' } },
+        { provide: AreasStore, useValue: { rootIdOf: () => 'montrel', ensureLoaded: async () => undefined } },
         { provide: CalendarStore, useValue: { calendars, loadCalendars: vi.fn().mockResolvedValue(undefined) } },
         { provide: CalendarService, useValue: { reserveBlock, listEvents: () => of({ isSuccess: true, value: { events: [] } }) } },
         { provide: PlanService, useValue: { firstSlot } },

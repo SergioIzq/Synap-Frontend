@@ -11,10 +11,12 @@ import { HabitService } from '../../../core/services/api/habit.service';
 import { PlanService } from '../../../core/services/api/plan.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { formatDateTime, parseApiDate } from '../../../core/utils/dates';
+import { FocusReturn } from '../../../core/utils/focus-return';
 import { apiErrorMessage } from '../../../core/utils/http-errors';
 import { readHours, readWeekends, saveWeekends } from '../../../core/utils/plan-preferences';
 import { DatePickerComponent } from '../../../shared/components/date-picker.component';
 import { TimePickerComponent } from '../../../shared/components/time-picker.component';
+import { AreaPickerComponent } from '../../areas/components/area-picker.component';
 import { AreasStore } from '../../areas/store/areas.store';
 import { calendarStaleNotice, clock } from '../../today/day-thread';
 import { TimeBlock } from '../services/calendar.models';
@@ -35,6 +37,9 @@ export interface ReservedTask {
   justCreated?: boolean;
 }
 
+/** De la tarea de un bloque que se mueve. */
+type MovedTask = Pick<ReservedTask, 'areaId' | 'dueDate'>;
+
 /** Con qué coincide un rato y el hueco que hay al terminar, si se ha encontrado. */
 interface Conflict {
   range: TimeRange;
@@ -48,18 +53,19 @@ const WAIT_MS = 6_000;
 const HABITS_WAIT_MS = 3_000;
 
 /**
- * Reservar tiempo para una tarea o mover un bloque ya reservado (specs/bloques-de-tiempo). Se abre
- * con {@link openReserve} u {@link openMove}, desde el detalle de la tarea, al crearla y desde «Calendario».
+ * Reservar tiempo para una tarea o un elemento, o mover un bloque ya reservado (specs/bloques-de-tiempo).
+ * Se abre con {@link openReserve}, {@link openReserveArea} u {@link openMove}, desde el detalle de la
+ * tarea, al crearla, desde la página del elemento y desde «Calendario».
  * Propone el primer hueco libre y, si el rato elegido se pisa con otra actividad, ofrece el siguiente.
  */
 @Component({
   selector: 'app-time-block-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, CheckboxModule, DatePickerComponent, DialogModule, FormsModule, SelectModule, TimePickerComponent],
+  imports: [AreaPickerComponent, ButtonModule, CheckboxModule, DatePickerComponent, DialogModule, FormsModule, SelectModule, TimePickerComponent],
   styles: [`
     form { display: flex; flex-direction: column; gap: 0.9rem; }
-    label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
+    label, .label { display: block; margin-bottom: 0.3rem; font-size: var(--synap-text-xs); font-weight: 600; color: var(--p-text-muted-color); }
     :host ::ng-deep .p-select { width: 100%; }
     .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.75rem; }
     .task { margin: 0; font-size: var(--synap-text-sm); overflow-wrap: anywhere; }
@@ -75,19 +81,28 @@ const HABITS_WAIT_MS = 3_000;
       [header]="moving() ? 'Mover tiempo reservado' : 'Reservar tiempo'"
       [visible]="visible()"
       (visibleChange)="visible.set($event)"
+      (onHide)="focusReturn.restore()"
       [modal]="true"
       [dismissableMask]="true"
       [style]="{ width: 'min(440px, calc(100vw - 2rem))' }"
       [draggable]="false"
     >
       <form ngNoForm novalidate (submit)="$event.preventDefault(); save()">
-        <p class="task">{{ title() }}@if (moving(); as block) { <span class="muted"> · {{ block.calendarName }}</span> }</p>
+        @if (choosing()) {
+          <div>
+            <span class="label" aria-hidden="true">Ámbito o elemento</span>
+            <app-area-picker [options]="areas.options()" [value]="areaId()" (valueChange)="chooseArea($event)" [clearable]="false"
+              placeholder="Elige para qué es el rato" ariaLabel="Ámbito o elemento" />
+          </div>
+        } @else {
+          <p class="task">{{ title() }}@if (moving(); as block) { <span class="muted"> · {{ block.calendarName }}</span> }</p>
+        }
 
         @if (!moving()) {
           <div>
             <label for="block-calendar">Calendario</label>
             <p-select inputId="block-calendar" [options]="calendars()" optionLabel="name" optionValue="id" appendTo="body"
-              [ngModel]="calendarId()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="calendarId.set($event)" />
+              [ngModel]="calendarId()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="chooseCalendar($event)" />
           </div>
         }
         <div class="row">
@@ -145,7 +160,7 @@ const HABITS_WAIT_MS = 3_000;
 
         <div class="buttons">
           <p-button [label]="justCreated() ? 'Ahora no' : 'Cancelar'" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
-          <p-button type="submit" [label]="submitLabel()" icon="pi pi-check" [loading]="saving()" [disabled]="!range() || (!moving() && !calendarId())" />
+          <p-button type="submit" [label]="submitLabel()" icon="pi pi-check" [loading]="saving()" [disabled]="!range() || (!moving() && (!calendarId() || (!taskId && !areaId())))" />
         </div>
       </form>
     </p-dialog>
@@ -156,15 +171,22 @@ export class TimeBlockDialogComponent {
   private readonly plan = inject(PlanService);
   private readonly habits = inject(HabitService);
   private readonly store = inject(CalendarStore);
-  private readonly areas = inject(AreasStore);
+  protected readonly areas = inject(AreasStore);
   private readonly notifications = inject(NotificationService);
 
   /** Hay que releer los bloques: se guardó, o falló al mover y la copia puede haber cambiado. */
   readonly changed = output<void>();
 
+  protected readonly focusReturn = new FocusReturn();
   protected readonly today = todayIso();
   protected readonly visible = signal(false);
   protected readonly title = signal('');
+  /** El elemento se elige aquí: se abrió sin destino. */
+  protected readonly choosing = signal(false);
+  /** El elemento para el que se reserva; null si es para una tarea o aún no se ha elegido. */
+  protected readonly areaId = signal<string | null>(null);
+  /** El elemento de la tarea: los ratos de su ámbito no son una coincidencia. */
+  private readonly taskAreaId = signal<string | null>(null);
   protected readonly moving = signal<MovedBlock | null>(null);
   protected readonly calendarId = signal<string | null>(null);
   protected readonly day = signal('');
@@ -190,7 +212,9 @@ export class TimeBlockDialogComponent {
   /** El usuario ha elegido el día o la hora: ninguna propuesta los cambia ya. */
   private chosen = false;
   private search?: Subscription;
-  private taskId = '';
+  /** La tarea para la que se reserva; null si es para un elemento. */
+  protected taskId: string | null = null;
+  private calendarChosen = false;
   /** Se conserva al reintentar: repetir la reserva con el mismo id no la duplica. */
   private reservationId = '';
 
@@ -230,7 +254,7 @@ export class TimeBlockDialogComponent {
 
   constructor() {
     // Con los fines de semana cambia también el hueco siguiente, aunque el rato sea el mismo.
-    toObservable(computed(() => ({ range: this.visible() ? this.range() : null, weekends: this.weekends() })))
+    toObservable(computed(() => ({ range: this.visible() ? this.range() : null, weekends: this.weekends(), area: this.taskAreaId() })))
       .pipe(
         debounceTime(250),
         switchMap(({ range }) =>
@@ -248,27 +272,49 @@ export class TimeBlockDialogComponent {
     inject(DestroyRef).onDestroy(() => this.search?.unsubscribe());
   }
 
+  /** Para una tarea. */
   openReserve({ id, title, areaId, estimatedMinutes, dueDate, justCreated }: ReservedTask): void {
+    this.start(title, areaId, estimatedMinutes ?? 60);
     this.taskId = id;
-    this.reservationId = crypto.randomUUID();
-    this.moving.set(null);
-    this.calendarId.set(proposedCalendar(this.calendars(), this.areas.rootIdOf(areaId)));
-    this.show(title, { day: todayIso(), time: '' }, estimatedMinutes ?? 60);
+    this.taskAreaId.set(areaId);
     this.justCreated.set(!!justCreated);
     this.dueDate.set(dueDate ?? null);
     this.propose();
   }
 
-  /** La fecha límite puede llegar después: solo sirve para decir si el siguiente hueco se pasa de ella. */
-  openMove(block: MovedBlock, title: string, dueDate: string | null | Promise<string | null> = null): void {
+  /** Para un elemento, sin tarea. Sin nombre, el diálogo deja elegirlo, con `id` propuesto si lo hay. */
+  openReserveArea({ id, name }: { id: string | null; name?: string }): void {
+    this.start(name ?? '', id, 60);
+    this.choosing.set(name === undefined);
+    this.areaId.set(id);
+    this.propose();
+  }
+
+  private start(title: string, areaId: string | null, minutes: number): void {
+    this.reservationId = crypto.randomUUID();
+    this.moving.set(null);
+    this.calendarChosen = false;
+    this.calendarId.set(proposedCalendar(this.calendars(), this.areas.rootIdOf(areaId)));
+    this.show(title, { day: todayIso(), time: '' }, minutes);
+  }
+
+  /**
+   * Con `task` si el bloque es de una tarea; puede llegar después. Su fecha límite dice si el siguiente
+   * hueco se pasa de ella, y su elemento, qué ratos no son una coincidencia.
+   */
+  openMove(block: MovedBlock, title: string, task: MovedTask | null | Promise<MovedTask | null> = null): void {
     this.moving.set(block);
     // Un evento sin fin se trata como de una hora, igual que se pinta en el calendario.
     this.show(title, toInputs(block.start), Math.round((Date.parse(block.end) - Date.parse(block.start)) / 60_000) || 60);
     this.chosen = true;
     const session = this.session;
-    void Promise.resolve(dueDate).then((due) => {
-      if (session === this.session) this.dueDate.set(due);
-    });
+    const apply = (found: MovedTask | null) => {
+      if (session !== this.session) return;
+      this.dueDate.set(found?.dueDate ?? null);
+      this.taskAreaId.set(found?.areaId ?? null);
+    };
+    if (task instanceof Promise) void task.then(apply);
+    else apply(task);
   }
 
   /** Busca el primer hueco y lo pone en el formulario, salvo que el usuario ya haya elegido hora. */
@@ -277,7 +323,7 @@ export class TimeBlockDialogComponent {
     this.missing.set(null);
     this.searching.set(true);
     this.search = this.plan
-      .firstSlot({ minutes: this.minutes(), hours: this.hours(), weekends: this.weekends(), dueDate: this.dueDate() })
+      .firstSlot({ minutes: this.minutes(), hours: this.hours(), weekends: this.weekends(), dueDate: this.dueDate(), areaId: this.taskAreaId() ?? undefined })
       .pipe(timeout(WAIT_MS))
       .subscribe({
         next: (found) => {
@@ -300,9 +346,11 @@ export class TimeBlockDialogComponent {
 
   /** Los eventos y los hábitos con hora que coinciden. Si los hábitos no se pueden leer, solo los eventos. */
   private busyAt(range: TimeRange): Observable<BusyItem[]> {
+    const taskAreaId = this.taskAreaId();
+    const own = (areaId: string) => this.areas.isWithin(taskAreaId, areaId);
     const events = this.service
       .listEvents(range.start, range.end)
-      .pipe(map((res): BusyItem[] => overlapping(res.value?.events ?? [], range, this.moving()?.eventId ?? null)));
+      .pipe(map((res): BusyItem[] => overlapping(res.value?.events ?? [], range, this.moving()?.eventId ?? null, own)));
     const habits = this.habits.occurrences(formatDay(range.start), formatDay(range.end)).pipe(
       timeout(HABITS_WAIT_MS),
       map((days) => overlappingHabits(days, range)),
@@ -325,6 +373,7 @@ export class TimeBlockDialogComponent {
         dueDate: this.dueDate(),
         after: new Date(Math.max(...events.map((e) => Date.parse(e.end)))),
         ignoreEventId: this.moving()?.eventId,
+        areaId: this.taskAreaId() ?? undefined,
       })
       .pipe(map(({ slot }) => ({ ...conflict, next: slot })), catchError(() => of(conflict)));
     return concat(of(conflict), next);
@@ -333,6 +382,17 @@ export class TimeBlockDialogComponent {
   protected edit(field: WritableSignal<string>, value: string): void {
     this.chosen = true;
     field.set(value);
+  }
+
+  /** El calendario sigue al ámbito elegido, salvo que ya se haya elegido otro a mano. */
+  protected chooseArea(id: string | null): void {
+    this.areaId.set(id);
+    if (!this.calendarChosen) this.calendarId.set(proposedCalendar(this.calendars(), this.areas.rootIdOf(id)));
+  }
+
+  protected chooseCalendar(id: string): void {
+    this.calendarChosen = true;
+    this.calendarId.set(id);
   }
 
   protected setMinutes(minutes: number): void {
@@ -374,6 +434,12 @@ export class TimeBlockDialogComponent {
 
   private show(title: string, { day, time }: { day: string; time: string }, minutes: number): void {
     this.session++;
+    this.focusReturn.remember();
+    void this.areas.ensureLoaded();
+    this.taskId = null;
+    this.choosing.set(false);
+    this.areaId.set(null);
+    this.taskAreaId.set(null);
     this.search?.unsubscribe();
     this.chosen = false;
     this.searching.set(false);
@@ -398,7 +464,8 @@ export class TimeBlockDialogComponent {
     const range = this.range();
     const moving = this.moving();
     const calendarId = this.calendarId();
-    if (!range || this.saving() || (!moving && !calendarId)) return;
+    const [taskId, areaId] = [this.taskId, this.areaId()];
+    if (!range || this.saving() || (!moving && (!calendarId || (!taskId && !areaId)))) return;
     const session = this.session;
     const current = () => session === this.session;
     this.chosen = true;
@@ -413,16 +480,19 @@ export class TimeBlockDialogComponent {
       if (current()) this.saving.set(false);
       return;
     }
+    const body = {
+      id: this.reservationId,
+      calendarId: calendarId!,
+      startUtc: range.start.toISOString(),
+      endUtc: range.end.toISOString(),
+    };
     try {
       const block = await firstValueFrom(
         moving
           ? this.service.moveBlock(moving.eventId, range.start, range.end)
-          : this.service.reserveBlock(this.taskId, {
-              id: this.reservationId,
-              calendarId: calendarId!,
-              startUtc: range.start.toISOString(),
-              endUtc: range.end.toISOString(),
-            }),
+          : taskId
+            ? this.service.reserveBlock(taskId, body)
+            : this.service.reserveAreaBlock(areaId!, body),
       );
       if (!moving) rememberCalendar(calendarId!);
       // La hora que devuelve el servidor: al repetir una reserva es la del bloque que ya existía.

@@ -7,7 +7,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
-import { PlanHabit, PlanHours, TodayEvent, TodayTask, areaTone, durationLabel, focusLabel } from '../../../core/models';
+import { PlanEvent, PlanHabit, PlanHours, TodayEvent, TodayTask, areaTone, durationLabel, focusLabel } from '../../../core/models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { parseApiDate } from '../../../core/utils/dates';
 import { TimePickerComponent } from '../../../shared/components/time-picker.component';
@@ -17,7 +17,7 @@ import { PlanEntryDialogComponent } from '../components/plan-entry-dialog.compon
 import { calendarStaleNotice, clock, eventTime } from '../day-thread';
 import { PlanDay, PlanEntry, PlanStore, endOf, startOf } from '../store/plan.store';
 
-type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; habit?: PlanHabit };
+type Row = { key: string; start: number; entry?: PlanEntry; event?: PlanEvent; habit?: PlanHabit };
 
 /**
  * La página «Planificar» (specs/planificacion-del-dia): propone cuándo hacer las tareas de hoy o de
@@ -52,6 +52,7 @@ type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; 
     .body { min-width: 0; padding-left: 0.8rem; border-left: 4px solid var(--color, var(--p-text-muted-color)); }
     .event .body { border-left-style: dotted; }
     .habit .body { border-left-style: double; }
+    .event.reserved-area .body { border-left-style: dashed; }
     .event, .habit { color: var(--p-text-muted-color); }
     .title { color: inherit; font-weight: 600; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
     a.title:hover { text-decoration: underline; }
@@ -138,11 +139,11 @@ type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; 
           <ul class="rows">
             @for (row of rows(); track row.key) {
               @if (row.event; as event) {
-                <li class="event" [style.--color]="event.calendarColor">
+                <li class="event" [class.reserved-area]="event.reservedAreaId" [style.--color]="event.calendarColor">
                   <span class="time">{{ timeOfEvent(event) }}</span>
                   <div class="body">
                     <span class="title">{{ event.title || '(sin título)' }}</span>
-                    <div class="meta"><span class="kind"><i class="pi pi-calendar" aria-hidden="true"></i> Evento</span>@if (event.calendarName) { <span>{{ event.calendarName }}</span> }</div>
+                    <div class="meta"><span class="kind"><i [class]="event.reservedAreaId ? 'pi pi-bookmark' : 'pi pi-calendar'" aria-hidden="true"></i> {{ event.reservedAreaId ? 'Rato reservado' : 'Evento' }}</span>@if (event.calendarName) { <span>{{ event.calendarName }}</span> }</div>
                   </div>
                 </li>
               } @else if (row.habit; as habit) {

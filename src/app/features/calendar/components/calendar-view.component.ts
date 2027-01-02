@@ -26,7 +26,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { FocusStore } from '../../../core/stores/focus.store';
 import { CalendarStore } from '../store/calendar.store';
-import { ALL_AREAS, CalendarAreaFilter, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
+import { ALL_AREAS, CalendarAreaFilter, CalendarEventAreaBlock, CalendarEventBlock, CalendarEventDto } from '../services/calendar.models';
 import { AreasStore } from '../../areas/store/areas.store';
 import { browserTimezone, formatDateTime } from '../../../core/utils/dates';
 import { HabitOccurrence, TaskSummary, areaTone, habitRange, habitTimeLabel, isOverdue, parseDay, todayIso } from '../../../core/models';
@@ -212,6 +212,10 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
             aria-label="Vista"
           />
 
+          @if (enabledCalendars().length > 0) {
+            <p-button label="Reservar" icon="pi pi-calendar-plus" size="small" severity="secondary" [outlined]="true" (onClick)="reserve()" />
+          }
+
           <p-select
             class="scope"
             [options]="areaOptions()"
@@ -278,6 +282,23 @@ type ViewType = 'timeGridDay' | 'timeGridWeek' | 'dayGridMonth' | 'listWeek';
               <p-button label="Abrir tarea" icon="pi pi-check-square" size="small" [routerLink]="['/app/tareas', block.taskId]" />
               @if (!block.taskDone) {
                 <p-button label="Empezar pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="startFocus(ev, block)" />
+              }
+              @if (block.movable) {
+                <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
+              }
+              @if (!ev.recurring) {
+                <p-button label="Quitar" icon="pi pi-trash" size="small" severity="danger" [outlined]="true" (onClick)="removeBlock(ev, block.eventId)" />
+              }
+            </div>
+          } @else if (ev.areaBlock; as block) {
+            <p class="meta"><i class="pi pi-bookmark"></i> Rato reservado, sin tarea concreta</p>
+            @if (ev.recurring || ev.allDay) {
+              <p class="meta">Para cambiarlo, hazlo en tu aplicación de calendario.</p>
+            }
+            <div class="actions">
+              <p-button label="Abrir elemento" icon="pi pi-sitemap" size="small" [routerLink]="['/app/ambitos', block.areaId]" />
+              @if (!block.archived) {
+                <p-button label="Empezar pomodoro" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="startAreaFocus(block)" />
               }
               @if (block.movable) {
                 <p-button label="Mover" icon="pi pi-clock" size="small" severity="secondary" [outlined]="true" (onClick)="moveBlock(ev, block)" />
@@ -485,12 +506,24 @@ export class CalendarViewComponent implements OnDestroy {
     }
   }
 
-  protected moveBlock(event: CalendarEventDto, { eventId, taskId }: CalendarEventBlock): void {
+  protected moveBlock(event: CalendarEventDto, block: CalendarEventBlock | CalendarEventAreaBlock): void {
     this.blockDialog().openMove(
-      { eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
+      { eventId: block.eventId, calendarName: this.calendarName(event.calendarId), start: event.start, end: event.end },
       event.title,
-      this.store.dueDateOf(taskId),
+      'taskId' in block ? this.store.taskOf(block.taskId) : null,
     );
+  }
+
+  /** Un rato para un elemento, con el del filtro propuesto. */
+  protected reserve(): void {
+    const area = this.store.area();
+    this.selectedEvent.set(null);
+    this.blockDialog().openReserveArea({ id: area === ALL_AREAS ? null : area });
+  }
+
+  protected startAreaFocus({ areaId }: CalendarEventAreaBlock): void {
+    this.selectedEvent.set(null);
+    this.focus.open({ areaId });
   }
 
   /** El elemento lo pone la tarea: el evento solo conoce el del calendario. */
@@ -500,7 +533,7 @@ export class CalendarViewComponent implements OnDestroy {
   }
 
   protected async removeBlock(event: CalendarEventDto, eventId: string): Promise<void> {
-    if (await this.timeBlocks.confirmRemove(eventId, event.title)) this.blocksChanged();
+    if (await this.timeBlocks.confirmRemove(eventId, event.title, event.areaBlock ? 'area' : 'task')) this.blocksChanged();
   }
 
   protected blocksChanged(): void {
@@ -623,7 +656,10 @@ export function toFcHabit(habit: HabitOccurrence): object {
 }
 
 export function toFcEvent(e: CalendarEventDto): object {
-  const movable = e.block?.movable ?? false;
+  const block = e.block ?? e.areaBlock;
+  const movable = block?.movable ?? false;
+  // El color viaja como variable CSS (eventDidMount): un rato se pinta suave, como fondo de lo que va dentro.
+  const area = !e.block && !!e.areaBlock;
   return {
     id: e.id,
     title: e.title,
@@ -631,11 +667,11 @@ export function toFcEvent(e: CalendarEventDto): object {
     end: e.allDay ? undefined : e.end,
     allDay: e.allDay,
     backgroundColor: e.color,
-    textColor: textOn(e.color),
+    textColor: area ? 'inherit' : textOn(e.color),
     borderColor: e.color,
     startEditable: movable,
     durationEditable: movable,
-    classNames: e.block ? ['synap-block', ...(e.block.taskDone ? ['synap-block--done'] : [])] : [],
-    extendedProps: { blockId: e.block?.eventId },
+    classNames: area ? ['synap-area-block'] : e.block ? ['synap-block', ...(e.block.taskDone ? ['synap-block--done'] : [])] : [],
+    extendedProps: { blockId: block?.eventId, ...(area ? { taskColor: e.color } : {}) },
   };
 }

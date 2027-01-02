@@ -36,9 +36,9 @@ describe('PlanService', () => {
     expect(sent()).toEqual({ ...base, weekends: 'false' });
 
     const after = new Date('2027-01-14T10:00:00Z');
-    service.firstSlot({ minutes: 90, hours, weekends: true, dueDate: '2027-01-15', after, ignoreEventId: 'b1' }).subscribe();
+    service.firstSlot({ minutes: 90, hours, weekends: true, dueDate: '2027-01-15', after, ignoreEventId: 'b1', areaId: 'web' }).subscribe();
     expect(sent()).toEqual({
-      ...base, weekends: 'true', breakFrom: '14:00', breakTo: '15:00', dueDate: '2027-01-15', after: after.toISOString(), ignoreEventId: 'b1',
+      ...base, weekends: 'true', breakFrom: '14:00', breakTo: '15:00', dueDate: '2027-01-15', after: after.toISOString(), ignoreEventId: 'b1', areaId: 'web',
     });
   });
 

@@ -63,7 +63,7 @@ describe('PlanPage', () => {
         { provide: PlanService, useValue: service },
         { provide: CalendarService, useValue: blocks },
         { provide: CalendarStore, useValue: { calendars, error: signal(null), loadCalendars: vi.fn().mockResolvedValue(undefined) } },
-        { provide: AreasStore, useValue: { roots: signal([{ id: 'montrel', name: 'Montrel' }]), ensureLoaded: vi.fn().mockResolvedValue(undefined) } },
+        { provide: AreasStore, useValue: { roots: signal([{ id: 'montrel', name: 'Montrel' }]), ensureLoaded: vi.fn().mockResolvedValue(undefined), isWithin: (id: string | null, ancestor: string) => id === ancestor || (ancestor === 'montrel' && id === 'web') } },
         { provide: TodayStore, useValue: { area: signal('montrel') } },
       ],
     });
@@ -104,6 +104,25 @@ describe('PlanPage', () => {
     expect(text()).toContain('1 tarea ya tiene tiempo reservado');
     expect(button('Reservar 2 bloques')).toBeDefined();
     expect(service.get.mock.calls[0][0].areaId).toBe('montrel');
+  });
+
+  /** bloques-por-ambito 2.8. */
+  it('enseña los ratos reservados, con sus tareas detrás, y aceptar no los toca', async () => {
+    await render(dayPlan({
+      items: [planItem('a', '16:00', '17:00')],
+      events: [
+        planEvent('Universidad', '11:00', '12:00', { reservedAreaId: 'uni' }), planEvent('Montrel', '16:00', '18:00', { reservedAreaId: 'montrel' }),
+      ],
+    }));
+    const rows = Array.from(el().querySelectorAll('.rows > li')).map((row) => row.textContent!.replace(/\s+/g, ' '));
+    expect(rows[0]).toMatch(/11:00 – 12:00.*Universidad.*Rato reservado/);
+    expect(rows[1]).toMatch(/16:00 – 18:00.*Montrel.*Rato reservado/);
+    expect(rows[2]).toContain('Tarea a');
+    expect(text()).not.toContain('Coincide');
+
+    button('Reservar 1 bloque')!.click();
+    await settle();
+    expect(blocks.reserveBlock).toHaveBeenCalledExactlyOnceWith('a', expect.anything());
   });
 
   it('se abre en el día y el ámbito del enlace, y los selectores lo muestran', async () => {

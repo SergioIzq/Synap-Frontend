@@ -28,6 +28,8 @@ export interface FocusTotals {
   totalCompleted: number;
   weekSeconds: number;
   weekCompleted: number;
+  /** Solo de un elemento; falta si no se conoce (sin calendario conectado o con una API anterior). */
+  weekReservedSeconds?: number | null;
 }
 
 /** Con qué se abre el diálogo de empezar. Con tarea y sin elemento, el diálogo lo averigua. */

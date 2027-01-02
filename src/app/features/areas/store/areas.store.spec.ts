@@ -37,6 +37,14 @@ describe('AreasStore', () => {
     store = TestBed.inject(AreasStore);
   });
 
+  /** bloques-por-ambito 2.3. */
+  it('sabe si un elemento cuelga de otro, a cualquier profundidad', async () => {
+    await store.load();
+    expect(['web', 'acme', 'montrel'].map((id) => store.isWithin('web', id))).toEqual([true, true, true]);
+    expect([store.isWithin('montrel', 'web'), store.isWithin('uni', 'montrel'), store.isWithin(null, 'uni')]).toEqual([false, false, false]);
+    expect(store.isWithin('archivado', 'archivado')).toBe(true);
+  });
+
   it('builds the hierarchy from the flat list, siblings by name', async () => {
     await store.load();
 

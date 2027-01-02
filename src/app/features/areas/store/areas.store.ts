@@ -80,6 +80,14 @@ export class AreasStore {
     return node?.id;
   }
 
+  /** Si un elemento es `ancestorId` o cuelga de él. */
+  isWithin(id: string | null | undefined, ancestorId: string): boolean {
+    for (let current = id; current; current = this.node(current)?.parentId) {
+      if (current === ancestorId) return true;
+    }
+    return false;
+  }
+
   /**
    * El tipo que se propone para un hijo nuevo: el nombre de nivel del ámbito para esa profundidad
    * (el nivel N nombra a los elementos a N pasos del ámbito).

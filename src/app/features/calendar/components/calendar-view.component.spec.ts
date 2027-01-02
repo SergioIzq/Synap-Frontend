@@ -16,6 +16,7 @@ const areasStub = {
   loaded: signal(true).asReadonly(),
   roots: signal([{ id: 'work', name: 'Trabajo' }]).asReadonly(),
   rootIdOf: (id: string) => id,
+  options: signal([]).asReadonly(),
   ensureLoaded: vi.fn().mockResolvedValue(undefined),
 };
 
@@ -189,6 +190,74 @@ describe('CalendarViewComponent', () => {
       expect(await labels(event({ block: { ...block, taskDone: true } }))).toEqual(['Abrir tarea', 'Mover', 'Quitar']);
       expect(await labels(event({ recurring: true, block: { ...block, movable: false } }))).toEqual(['Abrir tarea', 'Empezar pomodoro']);
       expect(await labels(event())).toEqual([]);
+    });
+
+    /** bloques-por-ambito 2.6 y 2.7. */
+    describe('ratos de un elemento', () => {
+      const areaBlock = { eventId: 'r1', areaId: 'uni', archived: false, movable: true };
+      const rato = (over: Partial<CalendarEventDto> = {}) => event({ title: 'Universidad', areaBlock, ...over });
+
+      it('se distinguen de los bloques de tarea y se arrastran; si falla al soltar, vuelve', async () => {
+        const fc = toFcEvent(rato()) as Fc & { extendedProps: { blockId: string } };
+        expect(fc.classNames).toEqual(['synap-area-block']);
+        expect([fc.startEditable, fc.extendedProps.blockId]).toEqual([true, 'r1']);
+        expect((toFcEvent(rato({ areaBlock: { ...areaBlock, movable: false } })) as Fc).startEditable).toBe(false);
+
+        const { view } = render([rato()]);
+        const revert = vi.fn();
+        actions.move.mockResolvedValue(false);
+        await view.saveDragged({ start: new Date(start), end: null, extendedProps: fc.extendedProps }, revert);
+        expect(actions.move).toHaveBeenLastCalledWith('r1', new Date(start), expect.any(Date));
+        expect(revert).toHaveBeenCalledOnce();
+      });
+
+      it('el panel ofrece abrirlo, moverlo, quitarlo y empezar, salvo si está archivado', async () => {
+        const { fixture, view } = render([]);
+        const labels = async (e: CalendarEventDto) => {
+          view.selectedEvent.set(e);
+          fixture.detectChanges();
+          await fixture.whenStable();
+          return fixture.debugElement.queryAll(By.css('.event-panel .actions button')).map((b) => b.nativeElement.textContent.trim());
+        };
+        expect(await labels(rato())).toEqual(['Abrir elemento', 'Empezar pomodoro', 'Mover', 'Quitar']);
+        expect(await labels(rato({ areaBlock: { ...areaBlock, archived: true } }))).toEqual(['Abrir elemento', 'Mover', 'Quitar']);
+        expect(await labels(rato({ recurring: true, areaBlock: { ...areaBlock, movable: false } }))).toEqual(['Abrir elemento', 'Empezar pomodoro']);
+      });
+
+      it('empezar un pomodoro lleva el elemento, sin tarea', async () => {
+        const { fixture, view } = render([]);
+        const open = vi.spyOn(TestBed.inject(FocusStore), 'open').mockImplementation(() => undefined);
+        view.selectedEvent.set(rato());
+        fixture.detectChanges();
+        const start = fixture.debugElement.queryAll(By.css('.event-panel .actions button')).find((b) => b.nativeElement.textContent.includes('pomodoro'))!;
+        start.nativeElement.click();
+        expect(open).toHaveBeenCalledWith({ areaId: 'uni' });
+        expect(view.selectedEvent()).toBeNull();
+      });
+
+      it('«Reservar» abre el diálogo con el ámbito del filtro, y solo está con un calendario activo', () => {
+        const { fixture, view, store } = render([]);
+        const reserve = () => fixture.debugElement.queryAll(By.css('.toolbar button')).find((b) => b.nativeElement.textContent.trim() === 'Reservar');
+        const dialog = (view as unknown as { blockDialog(): { openReserveArea(target: object): void } }).blockDialog();
+        const open = vi.spyOn(dialog, 'openReserveArea').mockImplementation(() => undefined);
+        reserve()!.nativeElement.click();
+        expect(open).toHaveBeenLastCalledWith({ id: null });
+        (store as { area: unknown }).area = signal('uni');
+        reserve()!.nativeElement.click();
+        expect(open).toHaveBeenLastCalledWith({ id: 'uni' });
+      });
+
+      it('sin ningún calendario activo no se ofrece reservar', () => {
+        const store = makeStoreSpy([{ ...calendarStub(), enabled: false }]);
+        TestBed.configureTestingModule({
+          imports: [CalendarViewComponent],
+          providers: [provideRouter([]), { provide: CalendarStore, useValue: store }, { provide: AreasStore, useValue: areasStub }, { provide: TimeBlockActions, useValue: actions }, { provide: CalendarService, useValue: {} }, MessageService],
+        });
+        const fixture = TestBed.createComponent(CalendarViewComponent);
+        vi.spyOn(fixture.componentInstance as unknown as { initCalendar(): void }, 'initCalendar').mockImplementation(() => undefined);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.toolbar').textContent).not.toContain('Reservar');
+      });
     });
 
     /** sesiones-pomodoro 2.6. */

@@ -33,6 +33,8 @@ export interface CalendarEventDto {
   areaName: string | null;
   /** Solo en los bloques de tiempo de una tarea propia (specs/bloques-de-tiempo). */
   block?: CalendarEventBlock | null;
+  /** Solo en los ratos reservados para un elemento propio, sin tarea. */
+  areaBlock?: CalendarEventAreaBlock | null;
 }
 
 export interface CalendarEventBlock {
@@ -43,7 +45,14 @@ export interface CalendarEventBlock {
   movable: boolean;
 }
 
-/** Un bloque de tiempo reservado para una tarea; `start`/`end` son ISO con zona (UTC). */
+export interface CalendarEventAreaBlock {
+  eventId: string;
+  areaId: string;
+  archived: boolean;
+  movable: boolean;
+}
+
+/** Un bloque de tiempo reservado para una tarea o un elemento; `start`/`end` son ISO con zona (UTC). */
 export interface TimeBlock {
   eventId: string;
   calendarId: string;
@@ -99,6 +108,7 @@ export interface ApiCalendarEvent {
   areaName: string | null;
   color: string;
   block?: CalendarEventBlock | null;
+  areaBlock?: CalendarEventAreaBlock | null;
 }
 
 export interface ApiTimeBlock {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -9,21 +9,26 @@ import { TimeBlockActions } from '../services/time-block-actions.service';
 import { CalendarStore } from '../store/calendar.store';
 import { TimeBlockDialogComponent } from './time-block-dialog.component';
 
-/** «Tiempo reservado» en el detalle de una tarea (specs/bloques-de-tiempo). */
+/**
+ * «Tiempo reservado» de una tarea o, sin `taskId`, de un elemento (specs/bloques-de-tiempo y specs/ambitos).
+ * Se pide aparte: si falla, el resto de la página se ve igual.
+ */
 @Component({
-  selector: 'app-task-blocks',
+  selector: 'app-reserved-time',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonModule, RouterLink, TimeBlockDialogComponent],
   styles: [`
-    section {
+    :host { display: block; }
+    :host(.boxed) section {
       margin-top: 1.25rem;
       padding: 1rem 1.15rem;
       border: 1px solid var(--p-content-border-color);
       border-radius: var(--synap-radius-card);
       background: var(--p-content-background);
     }
-    h2 { margin: 0 0 0.6rem; font-size: var(--synap-text-sm); }
+    h2 { margin: 0 0 0.6rem; font-size: var(--synap-text-lg); }
+    :host(.boxed) h2 { font-size: var(--synap-text-sm); }
     ul { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
     li { display: flex; align-items: center; gap: 0.25rem; font-size: var(--synap-text-sm); }
     li.past .body { opacity: 0.6; }
@@ -51,7 +56,7 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
                 </small>
               </div>
               @if (block.movable) {
-                <p-button icon="pi pi-clock" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Mover ' + when(block)" (onClick)="dialog.openMove(block, taskTitle(), dueDate())" />
+                <p-button icon="pi pi-clock" size="small" severity="secondary" [text]="true" [rounded]="true" [ariaLabel]="'Mover ' + when(block)" (onClick)="move(dialog, block)" />
               }
               @if (!block.recurring) {
                 <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" [rounded]="true" [ariaLabel]="'Quitar ' + when(block)" (onClick)="remove(block)" />
@@ -68,28 +73,33 @@ import { TimeBlockDialogComponent } from './time-block-dialog.component';
           <p class="muted">Para reservar tiempo, conecta o activa un calendario en <a routerLink="/app/settings">Configuración</a>.</p>
         } @else {
           @if (blocks().length === 0) {
-            <p class="muted">Ninguno para esta tarea.</p>
+            <p class="muted">{{ taskId() ? 'Ninguno para esta tarea.' : 'Ninguno para este elemento.' }}</p>
           }
-          @if (!done()) {
+          @if (!closed()) {
             <p-button icon="pi pi-calendar-plus" label="Reservar tiempo" size="small" severity="secondary" [text]="true" (onClick)="reserve(dialog)" />
           }
         }
       }
 
-      <app-time-block-dialog #dialog (changed)="load(taskId())" />
+      <app-time-block-dialog #dialog (changed)="reload()" />
     </section>
   `,
 })
-export class TaskBlocksComponent {
-  readonly taskId = input.required<string>();
-  readonly taskTitle = input.required<string>();
+export class ReservedTimeComponent {
   readonly areaId = input.required<string>();
+  /** Con tarea, los bloques son los de la tarea. */
+  readonly taskId = input<string | null>(null);
+  /** El título de la tarea o el nombre del elemento. */
+  readonly title = input.required<string>();
   /** Lo que se propone al reservar; null si la tarea no está estimada. */
   readonly estimatedMinutes = input<number | null>(null);
   /** La guardada, «yyyy-MM-dd»; null sin fecha límite. */
   readonly dueDate = input<string | null>(null);
-  /** En una tarea hecha se ven los bloques, pero no se reservan más. */
-  readonly done = input(false);
+  /** En una tarea hecha o un elemento archivado se ven los bloques, pero no se reservan más. */
+  readonly closed = input(false);
+
+  /** Se ha reservado, movido o quitado algo. */
+  readonly changed = output<void>();
 
   private readonly service = inject(CalendarService);
   private readonly calendars = inject(CalendarStore);
@@ -100,30 +110,52 @@ export class TaskBlocksComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly canReserve = computed(() => this.calendars.calendars().some((c) => c.enabled));
 
+  private loaded = '';
+
   constructor() {
-    effect(() => void this.load(this.taskId()));
+    effect(() => void this.load(this.taskId(), this.areaId()));
   }
 
-  protected async load(taskId: string): Promise<void> {
+  protected reload(): void {
+    void this.load(this.taskId(), this.areaId());
+    this.changed.emit();
+  }
+
+  private async load(taskId: string | null, areaId: string): Promise<void> {
+    const key = taskId ?? areaId;
+    // Al cambiar de tarea o de elemento no se quedan a la vista los ratos del anterior.
+    if (key !== this.loaded) {
+      this.blocks.set([]);
+      this.ready.set(false);
+      this.error.set(null);
+    }
+    this.loaded = key;
     try {
-      const [blocks] = await Promise.all([firstValueFrom(this.service.listBlocks(taskId)), this.calendars.loadCalendars()]);
-      if (taskId !== this.taskId()) return;
+      const list = taskId ? this.service.listBlocks(taskId) : this.service.listAreaBlocks(areaId);
+      const [blocks] = await Promise.all([firstValueFrom(list), this.calendars.loadCalendars()]);
+      if (key !== this.loaded) return;
       this.blocks.set(blocks);
       this.error.set(this.calendars.error());
       this.ready.set(true);
     } catch (err) {
-      if (taskId === this.taskId()) this.error.set(apiErrorMessage(err, 'No se pudo cargar el tiempo reservado.'));
+      if (key === this.loaded) this.error.set(apiErrorMessage(err, 'No se pudo cargar el tiempo reservado.'));
     }
   }
 
   protected reserve(dialog: TimeBlockDialogComponent): void {
+    const taskId = this.taskId();
+    if (!taskId) return dialog.openReserveArea({ id: this.areaId(), name: this.title() });
     dialog.openReserve({
-      id: this.taskId(), title: this.taskTitle(), areaId: this.areaId(), estimatedMinutes: this.estimatedMinutes(), dueDate: this.dueDate(),
+      id: taskId, title: this.title(), areaId: this.areaId(), estimatedMinutes: this.estimatedMinutes(), dueDate: this.dueDate(),
     });
   }
 
+  protected move(dialog: TimeBlockDialogComponent, block: TimeBlock): void {
+    dialog.openMove(block, this.title(), this.taskId() ? { areaId: this.areaId(), dueDate: this.dueDate() } : null);
+  }
+
   protected async remove(block: TimeBlock): Promise<void> {
-    if (await this.actions.confirmRemove(block.eventId, this.taskTitle())) await this.load(this.taskId());
+    if (await this.actions.confirmRemove(block.eventId, this.title(), this.taskId() ? 'task' : 'area')) this.reload();
   }
 
   protected isPast(block: TimeBlock): boolean {
