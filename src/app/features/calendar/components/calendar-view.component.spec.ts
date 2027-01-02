@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { CalendarViewComponent, toFcEvent, toFcHabit, toFcTask } from './calendar-view.component';
 import { HabitOccurrence, TaskSummary, areaTone } from '../../../core/models';
+import { FocusStore } from '../../../core/stores/focus.store';
 import { CalendarStore } from '../store/calendar.store';
 import { signal, computed } from '@angular/core';
 import { CalendarDto, CalendarEventDto } from '../services/calendar.models';
@@ -184,9 +185,20 @@ describe('CalendarViewComponent', () => {
         await fixture.whenStable();
         return fixture.debugElement.queryAll(By.css('.event-panel .actions button')).map((b) => b.nativeElement.textContent.trim());
       };
-      expect(await labels(event({ block }))).toEqual(['Abrir tarea', 'Mover', 'Quitar']);
-      expect(await labels(event({ recurring: true, block: { ...block, movable: false } }))).toEqual(['Abrir tarea']);
+      expect(await labels(event({ block }))).toEqual(['Abrir tarea', 'Empezar pomodoro', 'Mover', 'Quitar']);
+      expect(await labels(event({ block: { ...block, taskDone: true } }))).toEqual(['Abrir tarea', 'Mover', 'Quitar']);
+      expect(await labels(event({ recurring: true, block: { ...block, movable: false } }))).toEqual(['Abrir tarea', 'Empezar pomodoro']);
       expect(await labels(event())).toEqual([]);
+    });
+
+    /** sesiones-pomodoro 2.6. */
+    it('empezar un pomodoro en un bloque lleva su tarea y cierra el panel', () => {
+      const { view } = render([]);
+      const open = vi.spyOn(TestBed.inject(FocusStore), 'open').mockImplementation(() => undefined);
+      view.selectedEvent.set(event({ block }));
+      (view as unknown as { startFocus(e: CalendarEventDto, b: typeof block): void }).startFocus(event({ block }), block);
+      expect(open).toHaveBeenCalledWith({ taskId: block.taskId, taskTitle: event({ block }).title });
+      expect(view.selectedEvent()).toBeNull();
     });
   });
 

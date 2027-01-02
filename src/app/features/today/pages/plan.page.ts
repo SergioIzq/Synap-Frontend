@@ -7,7 +7,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
-import { PlanHabit, PlanHours, TodayEvent, areaTone, durationLabel } from '../../../core/models';
+import { PlanHabit, PlanHours, TodayEvent, TodayTask, areaTone, durationLabel, focusLabel } from '../../../core/models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { parseApiDate } from '../../../core/utils/dates';
 import { TimePickerComponent } from '../../../shared/components/time-picker.component';
@@ -162,6 +162,7 @@ type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; 
                       <span class="kind"><i class="pi pi-check-square" aria-hidden="true"></i> Tarea</span>
                       <span>{{ entry.task.areaName }}</span>
                       <span>{{ duration(entry.minutes) }}@if (entry.assumed) {&ngsp;(supuesta, sin estimar)}</span>
+                      @if (doneOf(entry); as text) { <span>{{ text }}</span> }
                       @if (calendarName(entry); as name) { <span>En {{ name }}</span> }
                     </div>
                     @if (overlapText(entry); as text) {
@@ -196,7 +197,7 @@ type Row = { key: string; start: number; entry?: PlanEntry; event?: TodayEvent; 
               @for (item of plan.unplaced.items; track item.task.id) {
                 <li>
                   <a class="title" [routerLink]="['/app/tareas', item.task.id]">{{ item.task.title }}</a>
-                  <span class="muted">{{ duration(item.minutes) }}@if (item.durationAssumed) {&ngsp;(supuesta, sin estimar)}</span>
+                  <span class="muted">{{ duration(item.minutes) }}@if (item.durationAssumed) {&ngsp;(supuesta, sin estimar)}@if (doneOf(item); as text) {, {{ text }}}</span>
                 </li>
               }
             </ul>
@@ -299,6 +300,11 @@ export class PlanPage implements OnInit {
     const verb = pending.some((entry) => entry.error) ? 'Reintentar' : 'Reservar';
     return `${verb} ${pending.length === 1 ? '1 bloque' : `${pending.length} bloques`}`;
   });
+
+  /** «Llevas 50 min de 2 h»: por eso dura menos de lo estimado. */
+  protected doneOf({ task, focusedSeconds }: { task: TodayTask; focusedSeconds?: number }): string {
+    return focusedSeconds && task.estimatedMinutes ? `llevas ${focusLabel(focusedSeconds)} de ${durationLabel(task.estimatedMinutes)}` : '';
+  }
 
   protected timeOf(entry: PlanEntry): string {
     return `${clock(startOf(entry))} – ${clock(endOf(entry))}`;

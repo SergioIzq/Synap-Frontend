@@ -1,4 +1,4 @@
-import { TodayEvent, TodayHabit, TodayReminder, TodayView } from '../../core/models';
+import { TodayEvent, TodayHabit, TodayReminder, TodaySession, TodayView } from '../../core/models';
 import { MIN_WIDTH, buildDayThread, daySummary } from './day-thread';
 
 const DAY = '2026-12-22';
@@ -82,6 +82,43 @@ describe('buildDayThread', () => {
       ['habit', 'Correr', '07:00 a 07:30', true], ['event', 'Reunión', '16:00 a 17:00', true], ['habit', 'Gimnasio', '18:00 a 19:00', false],
     ]);
     expect(thread.hours[0].label).toBe('7');
+  });
+
+  describe('pomodoros', () => {
+    const session = (id: string, from: [number, number], to: [number, number], over: Partial<TodaySession> = {}): TodaySession => ({
+      id, startUtc: utc(...from), endUtc: utc(...to), workedSeconds: 1500, complete: true, taskId: 't', taskTitle: 'Práctica 2',
+      areaId: 'calculo', areaName: 'Cálculo', ...over,
+    });
+    const items = (sessions: TodaySession[], events: TodayEvent[] = []) => buildDayThread(events, [], [], DAY, at(21), sessions).items;
+
+    it('agrupa los seguidos de lo mismo y suma lo dedicado', () => {
+      const [group, ...rest] = items([session('2', [10, 30], [10, 55]), session('1', [10, 0], [10, 25]), session('3', [11, 0], [11, 25])]);
+      expect(rest).toEqual([]);
+      expect([group.title, group.time, group.details]).toEqual(['Práctica 2', '10:00 a 11:25', ['3 pomodoros, 1 h 15 min', 'Cálculo']]);
+      expect(group.sessions!.map((s) => s.id)).toEqual(['1', '2', '3']);
+    });
+
+    it('separa los de otra tarea, otro elemento o más de 30 minutos después', () => {
+      const groups = items([
+        session('1', [9, 0], [9, 25]),
+        session('2', [9, 55], [10, 20]),
+        session('3', [10, 51], [11, 16]),
+        session('4', [11, 20], [11, 45], { taskId: null, taskTitle: null }),
+        session('5', [11, 50], [12, 15], { taskId: null, taskTitle: null, areaId: 'fisica', areaName: 'Física' }),
+      ]);
+      expect(groups.map((g) => [g.title, g.sessions!.length])).toEqual([['Práctica 2', 2], ['Práctica 2', 1], ['Cálculo', 1], ['Física', 1]]);
+      expect(groups[2].details).toEqual(['25 min']);
+    });
+
+    it('se ve junto al bloque planificado, sin taparlo', () => {
+      const both = items([session('1', [10, 20], [10, 45])], [event(utc(10), utc(11))]);
+      expect(both.map((i) => [i.kind, i.lane])).toEqual([['event', 0], ['focus', 1]]);
+    });
+
+    it('recorta al día el que cruza la medianoche', () => {
+      const [item] = items([{ ...session('1', [0, 0], [0, 15]), startUtc: utc(23, 50, 21) }]);
+      expect([item.time, item.start]).toEqual(['Hasta las 00:15', at(0).getTime()]);
+    });
   });
 
   it('sin hora actual si la vista es de otro día', () => {

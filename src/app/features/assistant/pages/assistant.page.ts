@@ -334,7 +334,7 @@ interface PickerOption {
       :host {
         display: flex;
         flex-direction: column;
-        height: calc(100dvh - 4rem);
+        height: calc(100dvh - 4rem - var(--synap-focus-h, 0px));
         --chat-width: 1000px;
       }
 

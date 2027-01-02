@@ -27,6 +27,7 @@ export interface PlanEntry extends PlanAdjustment {
   task: TodayTask;
   day: string;
   assumed: boolean;
+  focusedSeconds: number;
   state: 'pending' | 'saving' | 'reserved';
   error: string | null;
   /** Lo elige la web: repetir una reserva con el mismo id no la duplica. */
@@ -262,6 +263,7 @@ export class PlanStore {
         ...toInputs(item.startUtc),
         minutes: item.minutes,
         assumed: item.durationAssumed,
+        focusedSeconds: item.focusedSeconds ?? 0,
         calendarId: proposedCalendar(this.calendars(), item.task.rootAreaId),
         state: 'pending',
         error: null,
